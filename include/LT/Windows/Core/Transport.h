@@ -13,13 +13,11 @@ namespace LT
 	protected:
 		LTSOCKET m_ownerSock;
 
-		RingBuffer<ZeroCopy> m_recvBuffer;
-		RingBuffer<ZeroCopy> m_sendBuffer;
+		RingBuffer<ZeroCopy,65536> m_recvBuffer{};
+		RingBuffer<ZeroCopy,65536> m_sendBuffer{};
 	public:
-		ITransport(size_t _bufferSize) :
-			m_ownerSock(LTSOCKET::INVALID()),
-			m_recvBuffer(_bufferSize),
-			m_sendBuffer(_bufferSize) {}
+		ITransport() :
+			m_ownerSock(LTSOCKET::INVALID()) {}
 		virtual ~ITransport() = default;
 
 		LTSOCKET Get() const { return m_ownerSock; }
@@ -42,8 +40,7 @@ namespace LT
 		IPEndPoint m_localAddress;
 		IPEndPoint m_remoteAddress;
 	public:
-		Transport<ProtocolType::TCP>(size_t _bufferSize = 0x2000) : // 8KiB
-			ITransport(_bufferSize),
+		Transport<ProtocolType::TCP>() : // 8KiB
 			m_localAddress{},
 			m_remoteAddress{} {}
 

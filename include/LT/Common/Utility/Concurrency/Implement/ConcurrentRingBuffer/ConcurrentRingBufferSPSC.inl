@@ -1,11 +1,12 @@
 namespace LT {
 	template<size_t Size>
-	RingBuffer<SPSC, Size>::RingBuffer() {
-		m_capacity = 1;
-		while (m_capacity < Size) m_capacity <<= 1;
+	RingBuffer<SPSC, Size>::RingBuffer() :
+		RingBufferContainer<RingBuffer<SPSC, Size>>() {
+		this->m_capacity = 1;
+		while (this->m_capacity < Size) this->m_capacity <<= 1;
 
-		m_mask = m_capacity - 1;
-		m_buffer = std::make_unique<std::byte[]>(m_capacity);
+		m_mask = this->m_capacity - 1;
+		m_buffer = std::make_unique<std::byte[]>(this->m_capacity);
 	}
 
 	template<size_t Size>
@@ -18,12 +19,12 @@ namespace LT {
 			size_t h = m_head.value.load(std::memory_order_acquire);
 			size_t t = m_tail.value.load(std::memory_order_relaxed);
 
-			if ((t + ByteSize) - h > m_capacity) [[unlikely]]
+			if ((t + ByteSize) - h > this->m_capacity) [[unlikely]]
 				return false;
 
 			size_t idx = t & m_mask;
 
-			const size_t remaining = m_capacity - idx;
+			const size_t remaining = this->m_capacity - idx;
 
 			std::byte* buffer = m_buffer.get();
 
@@ -47,12 +48,12 @@ namespace LT {
 		size_t h = m_head.value.load(std::memory_order_acquire);
 		size_t t = m_tail.value.load(std::memory_order_relaxed);
 
-		if ((t + _len) - h > m_capacity) [[unlikely]]
+		if ((t + _len) - h > this->m_capacity) [[unlikely]]
 			return false;
 
 		size_t idx = t & m_mask;
 
-		const size_t remaining = m_capacity - idx;
+		const size_t remaining = this->m_capacity - idx;
 		size_t first = _len < remaining ? _len : remaining;
 
 		std::byte* buffer = m_buffer.get();
@@ -73,12 +74,12 @@ namespace LT {
 
 		size_t len = _src.size();
 
-		if ((t + len) - h > m_capacity) [[unlikely]]
+		if ((t + len) - h > this->m_capacity) [[unlikely]]
 			return false;
 
 		size_t idx = t & m_mask;
 
-		const size_t remaining = m_capacity - idx;
+		const size_t remaining = this->m_capacity - idx;
 		size_t first = len < remaining ? len : remaining;
 
 		std::byte* buffer = m_buffer.get();
@@ -109,7 +110,7 @@ namespace LT {
 
 			size_t idx = h & m_mask;
 
-			const size_t remaining = m_capacity - idx;
+			const size_t remaining = this->m_capacity - idx;
 
 			std::byte* buffer = m_buffer.get();
 
@@ -138,7 +139,7 @@ namespace LT {
 
 		size_t idx = h & m_mask;
 
-		const size_t remaining = m_capacity - idx;
+		const size_t remaining = this->m_capacity - idx;
 		size_t first = _len < remaining ? _len : remaining;
 
 		std::byte* buffer = m_buffer.get();
@@ -164,7 +165,7 @@ namespace LT {
 
 		size_t idx = h & m_mask;
 
-		const size_t remaining = m_capacity - idx;
+		const size_t remaining = this->m_capacity - idx;
 		size_t first = len < remaining ? len : remaining;
 
 		std::byte* buffer = m_buffer.get();
@@ -196,7 +197,7 @@ namespace LT {
 
 			size_t idx = h & m_mask;
 
-			const size_t remaining = m_capacity - idx;
+			const size_t remaining = this->m_capacity - idx;
 
 			std::byte* buffer = m_buffer.get();
 
@@ -221,7 +222,7 @@ namespace LT {
 
 		size_t idx = h & m_mask;
 
-		const size_t remaining = m_capacity - idx;
+		const size_t remaining = this->m_capacity - idx;
 		size_t first = _len < remaining ? _len : remaining;
 
 		std::byte* buffer = m_buffer.get();
@@ -243,7 +244,7 @@ namespace LT {
 
 		size_t idx = h & m_mask;
 
-		const size_t remaining = m_capacity - idx;
+		const size_t remaining = this->m_capacity - idx;
 		size_t first = len < remaining ? len : remaining;
 
 		std::byte* buffer = m_buffer.get();

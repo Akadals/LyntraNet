@@ -14,7 +14,10 @@ namespace LT {
 	class RingBufferContainer : public CRTPContainer<Derived> {
 	protected:
 		size_t m_capacity;
+
+		explicit RingBufferContainer() noexcept {}
 	public:
+
 		size_t Size()		const noexcept { return this->DerivedImpl().SizeImpl(); }
 		size_t Capacity()	const noexcept { return m_capacity; }
 
@@ -44,6 +47,11 @@ namespace LT {
 		void ReadPreview(std::span<std::byte> _dest) noexcept
 		{ return this->DerivedImpl().ReadPreviewImpl(_dest); }
 
+		bool operator<<(std::span<const std::byte> _src) noexcept
+		{ return this->DerivedImpl().TryWriteImpl(_src); }
+		bool operator>>(std::span<std::byte> _dest) noexcept
+		{ return this->DerivedImpl().TryReadImpl(_dest); }
+
 		void Clear() noexcept { return this->DerivedImpl().ClearImpl(); }
 	};
 
@@ -51,7 +59,8 @@ namespace LT {
 	class RingBuffer;
 
 	template<size_t Size>
-	class RingBuffer<SPSC, Size> : RingBufferContainer<RingBuffer<SPSC, Size>> {
+	class RingBuffer<SPSC, Size> : 
+		public RingBufferContainer<RingBuffer<SPSC, Size>> {
 		friend RingBufferContainer<RingBuffer<SPSC, Size>>;
 	private:
 		std::unique_ptr<std::byte[]> m_buffer;
@@ -60,9 +69,9 @@ namespace LT {
 
 		mutable CacheLineAtomic m_head;
 		mutable CacheLineAtomic m_tail;
-	private:
+	public:
 		RingBuffer();
-
+	private:
 		template<size_t ByteSize>
 		bool TryWriteImpl(const std::byte* __restrict _src)					noexcept;
 		bool TryWriteImpl(const std::byte* __restrict _src, size_t _len)	noexcept;
@@ -83,7 +92,8 @@ namespace LT {
 	};
 
 	template<size_t Size>
-	class RingBuffer<SPSC_UNSAFE, Size> : RingBufferContainer<RingBuffer<SPSC_UNSAFE, Size>> {
+	class RingBuffer<SPSC_UNSAFE, Size> : 
+		public RingBufferContainer<RingBuffer<SPSC_UNSAFE, Size>> {
 		friend RingBufferContainer<RingBuffer<SPSC_UNSAFE, Size>>;
 	private:
 		std::unique_ptr<std::byte[]> m_buffer;
@@ -92,9 +102,9 @@ namespace LT {
 
 		mutable CacheLineCached m_head;
 		mutable CacheLineCached m_tail;
-	private:
+	public:
 		RingBuffer();
-
+	private:
 		template<size_t ByteSize>
 		bool TryWriteImpl(const std::byte* __restrict _src)					noexcept;
 		bool TryWriteImpl(const std::byte* __restrict _src, size_t _len)	noexcept;
@@ -115,7 +125,8 @@ namespace LT {
 	};
 
 	template<size_t Size>
-	class RingBuffer<MPSC, Size> : public RingBufferContainer<RingBuffer<MPSC, Size>> {
+	class RingBuffer<MPSC, Size> : 
+		public RingBufferContainer<RingBuffer<MPSC, Size>> {
 		friend RingBufferContainer<RingBuffer<MPSC, Size>>;
 	private:
 		size_t m_mask;
@@ -124,7 +135,7 @@ namespace LT {
 		mutable CacheLineAtomic m_tail;
 	public:
 		RingBuffer();
-
+	private:
 		template<size_t ByteSize>
 		bool TryWriteImpl(const std::byte* __restrict _src)					noexcept;
 		bool TryWriteImpl(const std::byte* __restrict _src, size_t _len)	noexcept;
@@ -145,7 +156,8 @@ namespace LT {
 	};
 
 	template<size_t Size>
-	class RingBuffer<SPMC, Size> : public RingBufferContainer<RingBuffer<SPMC, Size>> {
+	class RingBuffer<SPMC, Size> : 
+		public RingBufferContainer<RingBuffer<SPMC, Size>> {
 		friend RingBufferContainer<RingBuffer<SPMC, Size>>;
 	private:
 		size_t m_mask;
@@ -153,8 +165,8 @@ namespace LT {
 		mutable CacheLineAtomic m_head;
 		mutable CacheLineAtomic m_tail;
 	public:
-		RingBuffer(size_t _size);
-
+		RingBuffer();
+	private:
 		template<size_t ByteSize>
 		bool TryWriteImpl(const std::byte* __restrict _src)					noexcept;
 		bool TryWriteImpl(const std::byte* __restrict _src, size_t _len)	noexcept;
@@ -175,7 +187,8 @@ namespace LT {
 	};
 
 	template<size_t Size>
-	class RingBuffer<MPMC, Size> : public RingBufferContainer<RingBuffer<MPMC, Size>> {
+	class RingBuffer<MPMC, Size> : 
+		public RingBufferContainer<RingBuffer<MPMC, Size>> {
 		friend RingBufferContainer<RingBuffer<MPMC, Size>>;
 	private:
 		std::unique_ptr<std::byte[]> m_buffer;
@@ -189,7 +202,7 @@ namespace LT {
 		mutable CacheLineAtomic m_publishTail;
 	public:
 		RingBuffer();
-
+	private:
 		template<size_t ByteSize>
 		bool TryWriteImpl(const std::byte* __restrict _src)					noexcept;
 		bool TryWriteImpl(const std::byte* __restrict _src, size_t _len)	noexcept;
@@ -277,9 +290,7 @@ namespace LT {
 		mutable CacheLineAtomic m_head;
 		mutable CacheLineAtomic m_tail;
 	public:
-		RingBuffer<ZeroCopy>(
-			_In_ size_t _size
-		);
+		RingBuffer();
 
 		WriteRegion AcquireWriteRegion();
 		ReadRegion AcquireReadRegion();

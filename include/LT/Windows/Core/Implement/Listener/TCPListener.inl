@@ -128,7 +128,7 @@ namespace LT {
 
             if (error != WSA_IO_PENDING)
             {
-                std::cout << "AcceptEx failed: " << error << '\n';
+                //std::cout << "AcceptEx failed: " << error << '\n';
                 // 기존 오류 처리
                 if (remoteCtx->m_acceptSock.m_sock != INVALID_SOCKET)
                     closesocket(remoteCtx->m_acceptSock.m_sock);
@@ -142,7 +142,7 @@ namespace LT {
             }
             else
             {
-                std::cout << "AcceptEx pending\n";
+                //std::cout << "AcceptEx pending\n";
             }
         }
         remoteCtx->m_acceptMode = ACCEPT_EX;

@@ -1,13 +1,14 @@
 namespace LT {
 	template<size_t Size>
-	RingBuffer<SPSC_UNSAFE, Size>::RingBuffer() {
-		if (_size == 0) throw;
+	RingBuffer<SPSC_UNSAFE, Size>::RingBuffer() :
+		RingBufferContainer<RingBuffer<SPSC_UNSAFE, Size>>() {
+		if (Size == 0) throw;
 
-		m_capacity = 1;
-		while (m_capacity < _size) m_capacity <<= 1;
+		this->m_capacity = 1;
+		while (this->m_capacity < Size) this->m_capacity <<= 1;
 
-		m_mask = m_capacity - 1;
-		m_buffer = std::make_unique<std::byte[]>(m_capacity);
+		m_mask = this->m_capacity - 1;
+		m_buffer = std::make_unique<std::byte[]>(this->m_capacity);
 	}
 
 	template<size_t Size>
@@ -19,14 +20,14 @@ namespace LT {
 		else {
 			size_t h = m_head.value;
 
-			if ((h + ByteSize) - m_head.cachedValue > m_capacity) [[unlikely]] {
+			if ((h + ByteSize) - m_head.cachedValue > this->m_capacity) [[unlikely]] {
 				m_head.cachedValue = m_tail.value;
-				if ((h + ByteSize) - m_head.cachedValue > m_capacity) [[unlikely]]
+				if ((h + ByteSize) - m_head.cachedValue > this->m_capacity) [[unlikely]]
 					return false;
 			}
 
 			const size_t idx = h & m_mask;
-			const size_t remaining = m_capacity - idx;
+			const size_t remaining = this->m_capacity - idx;
 
 			std::byte* buffer = m_buffer.get();
 
@@ -50,14 +51,14 @@ namespace LT {
 
 		size_t h = m_head.value;
 
-		if ((h + _len) - m_head.cachedValue > m_capacity) [[unlikely]] {
+		if ((h + _len) - m_head.cachedValue > this->m_capacity) [[unlikely]] {
 			m_head.cachedValue = m_tail.value;
-			if ((h + _len) - m_head.cachedValue > m_capacity) [[unlikely]]
+			if ((h + _len) - m_head.cachedValue > this->m_capacity) [[unlikely]]
 				return false;
 		}
 
 		const size_t idx = h & m_mask;
-		const size_t remaining = m_capacity - idx;
+		const size_t remaining = this->m_capacity - idx;
 
 		size_t first = _len < remaining ? _len : remaining;
 
@@ -78,14 +79,14 @@ namespace LT {
 
 		size_t h = m_head.value;
 
-		if ((h + len) - m_head.cachedValue > m_capacity) [[unlikely]] {
+		if ((h + len) - m_head.cachedValue > this->m_capacity) [[unlikely]] {
 			m_head.cachedValue = m_tail.value;
-			if ((h + len) - m_head.cachedValue > m_capacity) [[unlikely]]
+			if ((h + len) - m_head.cachedValue > this->m_capacity) [[unlikely]]
 				return false;
 		}
 
 		const size_t idx = h & m_mask;
-		const size_t remaining = m_capacity - idx;
+		const size_t remaining = this->m_capacity - idx;
 
 		size_t first = len < remaining ? len : remaining;
 
@@ -117,7 +118,7 @@ namespace LT {
 			}
 
 			const size_t idx = t & m_mask;
-			const size_t remaining = m_capacity - idx;
+			const size_t remaining = this->m_capacity - idx;
 
 			std::byte* buffer = m_buffer.get();
 
@@ -147,7 +148,7 @@ namespace LT {
 		}
 
 		const size_t idx = t & m_mask;
-		const size_t remaining = m_capacity - idx;
+		const size_t remaining = this->m_capacity - idx;
 
 		size_t first = _len < remaining ? _len : remaining;
 
@@ -175,7 +176,7 @@ namespace LT {
 		}
 
 		const size_t idx = t & m_mask;
-		const size_t remaining = m_capacity - idx;
+		const size_t remaining = this->m_capacity - idx;
 
 		size_t first = len < remaining ? len : remaining;
 
@@ -207,7 +208,7 @@ namespace LT {
 			}
 
 			const size_t idx = t & m_mask;
-			const size_t remaining = m_capacity - idx;
+			const size_t remaining = this->m_capacity - idx;
 
 			std::byte* buffer = m_buffer.get();
 
@@ -234,7 +235,7 @@ namespace LT {
 		}
 
 		const size_t idx = t & m_mask;
-		const size_t remaining = m_capacity - idx;
+		const size_t remaining = this->m_capacity - idx;
 
 		size_t first = _len < remaining ? _len : remaining;
 
@@ -258,7 +259,7 @@ namespace LT {
 		}
 
 		const size_t idx = t & m_mask;
-		const size_t remaining = m_capacity - idx;
+		const size_t remaining = this->m_capacity - idx;
 
 		size_t first = len < remaining ? len : remaining;
 
