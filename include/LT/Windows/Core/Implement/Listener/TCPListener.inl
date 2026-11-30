@@ -202,7 +202,7 @@ namespace LT {
                 RETOBJ_ERR_TYPE_OS,
                 "",FALSE };
         return {
-            RETOBJ_STATE_PENDING,
+            RETOBJ_STATE_NONE,
             RETOBJ_WHERE_RESERVEACCEPT,
             0, 0, "", TRUE };
     }

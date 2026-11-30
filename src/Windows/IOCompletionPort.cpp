@@ -58,16 +58,6 @@ namespace LT {
 
 		switch (_acptCtx->m_acceptMode) {
 		case ACCEPT_EX: {
-			if (setsockopt(_acptCtx->m_acceptSock.m_sock, SOL_SOCKET, SO_UPDATE_ACCEPT_CONTEXT,
-				(char*)&listener->LTSocket(), sizeof(listener->LTSocket())) == SOCKET_ERROR) {
-				closesocket(_acptCtx->m_acceptSock.m_sock);
-				return {
-					RETOBJ_STATE_UNAVAILABLE,
-					RETOBJ_WHERE_ON_ACCEPT_COMPLETED,
-					RETOBJ_RSN_SETSOCKOPT,
-					RETOBJ_ERR_TYPE_OS };
-			}
-
 			const HANDLE port = CreateIoCompletionPort(
 				reinterpret_cast<HANDLE>(_acptCtx->m_acceptSock.m_sock),
 				m_backendHandle, 0, 0);

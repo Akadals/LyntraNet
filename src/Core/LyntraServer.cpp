@@ -37,7 +37,7 @@ namespace LT {
 	LTReturnObject LyntraServer::Start() {
 
 		auto ret = m_backend->Startup();
-		if (ret.StatusCode() != 0)
+		if (ret.StatusCode() != RETOBJ_STATE_NONE)
 			return ret;
 		for (auto& listener : m_listeners) {
 			switch (listener->Protocol()) {
@@ -67,7 +67,6 @@ namespace LT {
 				break;
 			}
 		}
-		std::cout << "Listener Working\n";
 		return {};
 	}
 

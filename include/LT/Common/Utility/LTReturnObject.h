@@ -103,14 +103,15 @@ namespace LT
 		const std::string_view Message() const { return m_message; }
 		const void Print() noexcept {
 			std::cout << "[INFO] ";
-			if (m_statusCode == RETOBJ_STATE_NONE) {
-				std::cout << "\tState:\t" << m_statusCode << "\n"
-					<< "\tWhat:\t" << ToString(m_where) << "\n";
+			std::cout << "\tState:\t" << ToString(m_statusCode) << "\n"
+				<< "\tWhat:\t" << ToString(m_where) << "\n";
+			if (m_statusCode != RETOBJ_STATE_NONE &&
+				m_statusCode != RETOBJ_STATE_PENDING) {
+				std::cerr << "\tReason:\t" << ToString(m_reason) << '\n'
+					<< "\tMessage:\t" << m_message << '\n';
 				return;
 			}
-
-			std::cerr << "\tReason:\t" << ToString(m_reason) << '\n'
-				<< "\tMessage:\t" << m_message << '\n';
+			std::cout << "\n";
 		}
 	private:
 #define LT_REASON_CASE(name) case name: return #name;
