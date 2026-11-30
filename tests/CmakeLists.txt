@@ -1,18 +1,10 @@
-add_executable(LyntraNetTests
-    "BenchmarkTest.cpp"
- )
+add_executable(CoreTest CoreTest.cpp)
+target_compile_definitions(LyntraNet PRIVATE LT_PRINT_RETURN_ALLWAYS)
+target_link_libraries(CoreTest PRIVATE LyntraNet)
+target_include_directories(CoreTest PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
 
-target_link_libraries(LyntraNetTests
-    PRIVATE
-        LyntraNet
-)
+add_executable(TestClient TestClient.cpp)
 
-target_include_directories(LyntraNetTests
-    PRIVATE
-        ${CMAKE_CURRENT_SOURCE_DIR}
-)
+target_link_libraries(TestClient PRIVATE ws2_32)
 
-add_test(
-    NAME LyntraNetTests
-    COMMAND LyntraNetTests
-)
+add_test(NAME LyntraNetTests COMMAND CoreTest)

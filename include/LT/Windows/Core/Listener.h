@@ -108,11 +108,11 @@ namespace LT
 		LTReturnObject Close()	override;
 
 		LTReturnValue<BOOL>		PostAccept(ITransport* _transport);
-		LTReturnObject			ReserveAccept(ITransport* _transport);
+		LTReturnValue<BOOL>		ReserveAccept(ITransport* _transport);
 		LTReturnValue<LTSOCKET> Accept();
 
-		void GetAcceptExSockAddrs(
-			_In_  ITransport*	_transport,
+		LTReturnObject GetAcceptExSockAddrs(
+			_In_  char*			_addrBuffer,
 			_Out_ IPEndPoint*	_localAdrPtr,
 			_Out_ IPEndPoint*	_remoteAdrPtr);
 	private:
@@ -126,8 +126,8 @@ namespace LT
 			_In_		const IPEndPoint& _endpoint) :
 			IListener(ProtocolType::UDP, _endpoint) {}
 
-		LTReturnObject Bind()	override;
-		LTReturnObject Close()	override;
+		LTReturnObject Bind()	override { return{}; }
+		LTReturnObject Close()	override { return{}; }
 	};
 	template<>
 	class Listener<ProtocolType::QUIC> : public IListener

@@ -12,7 +12,7 @@ namespace LT {
 		return {};
 	}
 	template<ProtocolType TProtocol>
-	LTReturnObject LT::LyntraServer::AddListener(UINT16 _port) {
+	LTReturnObject LyntraServer::AddListener(UINT16 _port) {
 		for (auto& listener : m_listeners) {
 			if (_port == listener->LocalEndPoint().Port())
 				return {}; //포트중복
@@ -46,15 +46,15 @@ namespace LT {
 				Transport<ProtocolType::TCP> transport;
 				auto tcpListner = dynamic_cast<Listener<ProtocolType::TCP>*>(listener.get());
 				tcpListner->SetBackend(m_backend.get());
-				std::cout << tcpListner->Bind().Message(); //출력방식 변경 필요
-				std::cout << tcpListner->Listen().Message();
-				std::cout << tcpListner->ReserveAccept(&transport).Message(); //임시
+				tcpListner->Bind();
+				tcpListner->Listen();
+				tcpListner->ReserveAccept(&transport);
 				break;
 			}
 			case ProtocolType::UDP: {
 				auto udpListner = dynamic_cast<Listener<ProtocolType::UDP>*>(listener.get());
 				udpListner->SetBackend(m_backend.get());
-				std::cout << udpListner->Bind().Message();
+				udpListner->Bind();
 				break;
 			}
 			case ProtocolType::QUIC:
@@ -70,7 +70,6 @@ namespace LT {
 		std::cout << "Listener Working\n";
 		return {};
 	}
-
 
 	template LTReturnObject LyntraServer::AddListener<ProtocolType::TCP>(const IPEndPoint& _endpoint);
 	template LTReturnObject LyntraServer::AddListener<ProtocolType::UDP>(const IPEndPoint& _endpoint);

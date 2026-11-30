@@ -16,7 +16,7 @@ namespace LT
 	protected:
 		CONNMGR m_connectionManager;
 		BackendType m_backendType;
-		std::optional<HANDLE> m_backendHandle;
+		HANDLE m_backendHandle;
 	public:
 		IBackend(BackendType _backendType) :
 			m_connectionManager(),
@@ -24,7 +24,7 @@ namespace LT
 		virtual ~IBackend() = default;
 		virtual LTReturnObject Startup() = 0;
 
-		HANDLE Handle() const { return m_backendHandle.value_or(INVALID_HANDLE_VALUE); }
+		HANDLE Handle() const { return m_backendHandle; }
 	};
 }
 

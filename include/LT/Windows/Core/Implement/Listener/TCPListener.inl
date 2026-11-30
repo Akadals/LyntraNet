@@ -1,5 +1,5 @@
 namespace LT {
-    LTReturnObject Listener<ProtocolType::TCP>::Bind() {
+    inline LTReturnObject Listener<ProtocolType::TCP>::Bind() {
         m_state = LSTNR_BINDING;
 
         if ((m_listenSock.m_sock = WSASocket(
@@ -9,8 +9,10 @@ namespace LT {
             NULL,
             SG_UNCONSTRAINED_GROUP,
             WSA_FLAG_OVERLAPPED)) == INVALID_SOCKET)
-            return {
-                RETOBJ_RSN_SOCK,
+            return { 
+                RETOBJ_STATE_UNAVAILABLE, 
+                RETOBJ_WHERE_WSASOCKET,
+                RETOBJ_RSN_SOCK, 
                 RETOBJ_ERR_TYPE_OS };
 
         if (::bind(
@@ -18,11 +20,15 @@ namespace LT {
             m_localEndpoint.Data(),
             *m_localEndpoint.Length()) == SOCKET_ERROR) {
             if (closesocket(m_listenSock.m_sock) == SOCKET_ERROR)
-                return {
-                    RETOBJ_RSN_SOCK,
-                    RETOBJ_ERR_TYPE_OS };
+                return { 
+                RETOBJ_STATE_UNAVAILABLE,
+                RETOBJ_WHERE_BIND,
+                RETOBJ_RSN_SOCK,
+                RETOBJ_ERR_TYPE_OS };
 
             return {
+                RETOBJ_STATE_INVALID_ARGUMENT,
+                RETOBJ_WHERE_BIND,
                 RETOBJ_RSN_BIND,
                 RETOBJ_ERR_TYPE_OS };
         }
@@ -36,20 +42,33 @@ namespace LT {
             m_listenSock.m_sock = INVALID_SOCKET;
 
             return {
-                RETOBJ_RSN_SOCK,
+                RETOBJ_STATE_UNAVAILABLE,
+                RETOBJ_WHERE_BIND,
+                RETOBJ_RSN_CICP,
                 RETOBJ_ERR_TYPE_OS };
         }
         m_state = LSTNR_BOUND;
-        return {};
+
+        return {
+            RETOBJ_STATE_NONE,
+            RETOBJ_WHERE_BIND };
     }
 
-    LTReturnObject Listener<ProtocolType::TCP>::Listen() {
+    inline LTReturnObject Listener<ProtocolType::TCP>::Listen() {
         if (listen(
             m_listenSock.m_sock,
             m_backlog) == SOCKET_ERROR) {
-            if (m_listenSock.m_sock != INVALID_SOCKET)
+            if (m_listenSock.m_sock != INVALID_SOCKET) {
                 closesocket(m_listenSock.m_sock);
+                return {
+                    RETOBJ_STATE_UNAVAILABLE,
+                    RETOBJ_WHERE_LISTEN,
+                    RETOBJ_RSN_SOCK,
+                    RETOBJ_ERR_TYPE_OS };
+            }
             return {
+                RETOBJ_STATE_UNAVAILABLE,
+                RETOBJ_WHERE_LISTEN,
                 RETOBJ_RSN_LISTEN,
                 RETOBJ_ERR_TYPE_OS };
         }
@@ -57,41 +76,54 @@ namespace LT {
         auto res = load_accept_extensions();
 
         if (!res.Value())
-            return { res };
+            return res;
 
         m_state = LSTNR_LISTENING;
-        return {};
+
+        return {
+            RETOBJ_STATE_NONE,
+            RETOBJ_WHERE_LISTEN };
     }
 
-    LTReturnObject Listener<ProtocolType::TCP>::Close() {
+    inline LTReturnObject Listener<ProtocolType::TCP>::Close() {
         if (m_listenSock.m_sock == INVALID_SOCKET)
-            return {};
+            return {
+                RETOBJ_STATE_UNAVAILABLE,
+                RETOBJ_WHERE_CLOSE,
+                RETOBJ_RSN_SOCK,
+                RETOBJ_ERR_TYPE_OS };
 
         m_state = LSTNR_CLOSING;
 
         for (auto& ctx : m_pendingAcceptContexts)
-            CancelIoEx(
-                SocketHandle(),
-                &ctx->m_overlapped);
+            CancelIoEx(SocketHandle(), &ctx->m_overlapped);
 
         if (closesocket(m_listenSock.m_sock) == SOCKET_ERROR)
             return {
+                RETOBJ_STATE_UNAVAILABLE,
+                RETOBJ_WHERE_CLOSE,
                 RETOBJ_RSN_SOCK,
                 RETOBJ_ERR_TYPE_OS };
 
         m_listenSock.m_sock = INVALID_SOCKET;
         m_state = LSTNR_CLOSED;
 
-        return {};
+        return {
+            RETOBJ_STATE_NONE,
+            RETOBJ_WHERE_CLOSE };
     }
 
-    LTReturnValue<BOOL> Listener<ProtocolType::TCP>::PostAccept(ITransport* _transport) {
+    inline LTReturnValue<BOOL> Listener<ProtocolType::TCP>::PostAccept(ITransport* _transport) {
         if (m_state != LSTNR_LISTENING)
             return {
+                RETOBJ_STATE_CONFLICT,
+                RETOBJ_WHERE_POSTACCEPT,
                 RETOBJ_RSN_LISTEN,
-                RETOBJ_ERR_TYPE_OS };
+                RETOBJ_ERR_TYPE_LT,
+                "This Listner Is Not Listening | Handle: N/A",
+                FALSE };
 
-        auto remoteCtx = m_acceptContextPool.Acquire();
+        auto remoteCtx = new ACPTCTX(); //m_acceptContextPool.Acquire();
         remoteCtx->m_contextState.store(CONTEXT_AVAILABLE);
 
         if ((remoteCtx->m_acceptSock.m_sock = WSASocket(
@@ -108,8 +140,11 @@ namespace LT {
             remoteCtx = nullptr;
 
             return {
+                RETOBJ_STATE_UNAVAILABLE,
+                RETOBJ_WHERE_POSTACCEPT,
                 RETOBJ_RSN_SOCK,
-                RETOBJ_ERR_TYPE_OS };
+                RETOBJ_ERR_TYPE_OS,
+                "", FALSE};
         }
 
         DWORD bytes = 0;
@@ -118,7 +153,7 @@ namespace LT {
         if (!m_lpAcceptEx(
             m_listenSock.m_sock,
             remoteCtx->m_acceptSock.m_sock,
-            _transport->RecvPtr(),
+            remoteCtx->m_acceptBuffer,
             0,
             dwLen,
             dwLen,
@@ -126,10 +161,7 @@ namespace LT {
             &remoteCtx->m_overlapped)) {
             const DWORD error = WSAGetLastError();
 
-            if (error != WSA_IO_PENDING)
-            {
-                //std::cout << "AcceptEx failed: " << error << '\n';
-                // 기존 오류 처리
+            if (error != WSA_IO_PENDING) {
                 if (remoteCtx->m_acceptSock.m_sock != INVALID_SOCKET)
                     closesocket(remoteCtx->m_acceptSock.m_sock);
 
@@ -137,12 +169,11 @@ namespace LT {
                 remoteCtx = nullptr;
 
                 return {
-                    RETOBJ_RSN_ACPT,
-                    RETOBJ_ERR_TYPE_OS };
-            }
-            else
-            {
-                //std::cout << "AcceptEx pending\n";
+                    RETOBJ_STATE_UNAVAILABLE,
+                    RETOBJ_WHERE_POSTACCEPT,
+                    RETOBJ_RSN_ACPTEX,
+                    RETOBJ_ERR_TYPE_OS,
+                    "", FALSE };
             }
         }
         remoteCtx->m_acceptMode = ACCEPT_EX;
@@ -151,23 +182,42 @@ namespace LT {
 
         m_pendingAcceptContexts.emplace_back(std::move(remoteCtx));
         remoteCtx = nullptr;
-
-        return { TRUE };
+        return {
+            RETOBJ_STATE_PENDING,
+            RETOBJ_WHERE_POSTACCEPT,
+            0, 0, "", TRUE };
     }
 
-    LTReturnObject Listener<ProtocolType::TCP>::ReserveAccept(ITransport* _transport) {
-        for (int i = 0; i < m_acceptContextSize; i++)
-            PostAccept(_transport);
-        return {};
+    inline LTReturnValue<BOOL> Listener<ProtocolType::TCP>::ReserveAccept(ITransport* _transport) {
+        int falseCount = 0;
+        for (int i = 0; i < m_acceptContextSize; i++) {
+            if (PostAccept(_transport).Value() == FALSE)
+                falseCount++;
+        }
+        if (falseCount == m_acceptContextSize)
+            return {
+                RETOBJ_STATE_UNAVAILABLE,
+                RETOBJ_WHERE_RESERVEACCEPT,
+                RETOBJ_RSN_ACPTEX,
+                RETOBJ_ERR_TYPE_OS,
+                "",FALSE };
+        return {
+            RETOBJ_STATE_PENDING,
+            RETOBJ_WHERE_RESERVEACCEPT,
+            0, 0, "", TRUE };
     }
 
-    LTReturnValue<LTSOCKET> Listener<ProtocolType::TCP>::Accept() {
+    inline LTReturnValue<LTSOCKET> Listener<ProtocolType::TCP>::Accept() {
         if (m_state != LSTNR_LISTENING)
             return {
+                RETOBJ_STATE_CONFLICT,
+                RETOBJ_WHERE_POSTACCEPT,
                 RETOBJ_RSN_LISTEN,
-                RETOBJ_ERR_TYPE_OS };
+                RETOBJ_ERR_TYPE_LT,
+                "This Listner Is Not Listening | Handle: N/A",
+                FALSE };
 
-        auto remoteCtx = m_acceptContextPool.Acquire();
+        auto remoteCtx = new ACPTCTX(); //m_acceptContextPool.Acquire();
         remoteCtx->m_contextState.store(CONTEXT_AVAILABLE);
 
         remoteCtx->m_localAddress.Set(m_localEndpoint);
@@ -182,8 +232,11 @@ namespace LT {
             remoteCtx = nullptr;
 
             return {
-                RETOBJ_RSN_ACPT,
-                RETOBJ_ERR_TYPE_OS };
+            RETOBJ_STATE_UNAVAILABLE,
+            RETOBJ_WHERE_ACCEPT,
+            RETOBJ_RSN_SOCK,
+            RETOBJ_ERR_TYPE_OS,
+            "", LTSOCKET::INVALID()};
         }
 
         if (CICP(
@@ -195,8 +248,11 @@ namespace LT {
             remoteCtx = nullptr;
 
             return {
-                RETOBJ_RSN_ACPT,
-                RETOBJ_ERR_TYPE_OS };
+                RETOBJ_STATE_UNAVAILABLE,
+                RETOBJ_WHERE_ACCEPT,
+                RETOBJ_RSN_CICP,
+                RETOBJ_ERR_TYPE_OS,
+                "", LTSOCKET::INVALID() };
         }
 
 
@@ -206,11 +262,15 @@ namespace LT {
         m_pendingAcceptContexts.emplace_back(std::move(remoteCtx));
         remoteCtx = nullptr;
 
-        return { remoteCtx->m_acceptSock };
+        return {
+            RETOBJ_STATE_NONE,
+            RETOBJ_WHERE_ACCEPT,
+            0, 0, "",
+            remoteCtx->m_acceptSock };
     }
 
-    void Listener<ProtocolType::TCP>::GetAcceptExSockAddrs(
-        ITransport* _transport,
+    inline LTReturnObject Listener<ProtocolType::TCP>::GetAcceptExSockAddrs(
+        char*       _addrBuffer,
         IPEndPoint* _localAdrPtr,
         IPEndPoint* _remoteAdrPtr) {
         PSOCKADDR localAdr = nullptr;
@@ -221,7 +281,7 @@ namespace LT {
         DWORD dwLen = sizeof(SOCKADDR_STORAGE) + 16;
 
         m_lpGetAcceptExSockaddrs(
-            _transport->RecvPtr(), //수정필요
+            _addrBuffer,
             0,
             dwLen,
             dwLen,
@@ -229,14 +289,28 @@ namespace LT {
             &localAdrLen,
             &remoteAdr,
             &remoteAdrLen);
+        if (localAdr == nullptr || localAdrLen <= 0 ||
+            remoteAdr == nullptr || remoteAdrLen <= 0)
+            return {
+                RETOBJ_STATE_INVALID_ARGUMENT,
+                RETOBJ_WHERE_GETACCEPTEXSOCKADDRS,
+                RETOBJ_RSN_ACPTEXSOCKADDRS,
+                RETOBJ_ERR_TYPE_OS };
 
         _localAdrPtr->Set(localAdr, localAdrLen);
         _remoteAdrPtr->Set(remoteAdr, remoteAdrLen);
+
+        return {
+            RETOBJ_STATE_NONE,
+            RETOBJ_WHERE_GETACCEPTEXSOCKADDRS };
     }
 
-    LTReturnValue<BOOL> Listener<ProtocolType::TCP>::load_accept_extensions() {
+    inline LTReturnValue<BOOL> Listener<ProtocolType::TCP>::load_accept_extensions() {
         if (m_lpAcceptEx && m_lpGetAcceptExSockaddrs) [[unlikely]]
-            return { TRUE };
+            return {
+            RETOBJ_STATE_NONE,
+            RETOBJ_WHERE_LOAD_ACCEPT_EXTENSIONS,
+            0, 0, "", TRUE };
 
         DWORD bytes = 0;
 
@@ -254,24 +328,25 @@ namespace LT {
             ) != SOCKET_ERROR;
             };
 
-        if (!m_lpAcceptEx &&
-            !load(
-                WSAID_ACCEPTEX,
-                m_lpAcceptEx))
+        if (!m_lpAcceptEx && !load(WSAID_ACCEPTEX, m_lpAcceptEx))
             return {
+                RETOBJ_STATE_UNAVAILABLE,
+                RETOBJ_WHERE_LOAD_ACCEPT_EXTENSIONS,
                 RETOBJ_RSN_ACPTEX,
                 RETOBJ_ERR_TYPE_OS,
-                FALSE };
+                "", FALSE };
 
-        if (!m_lpGetAcceptExSockaddrs &&
-            !load(
-                WSAID_GETACCEPTEXSOCKADDRS,
-                m_lpGetAcceptExSockaddrs))
+        if (!m_lpGetAcceptExSockaddrs && !load(WSAID_GETACCEPTEXSOCKADDRS, m_lpGetAcceptExSockaddrs))
             return {
-                RETOBJ_RSN_ACPTEX,
+                RETOBJ_STATE_UNAVAILABLE,
+                RETOBJ_WHERE_LOAD_ACCEPT_EXTENSIONS,
+                RETOBJ_RSN_ACPTEXSOCKADDRS,
                 RETOBJ_ERR_TYPE_OS,
-                FALSE };
+                "", FALSE };
 
-        return { TRUE };
+        return {
+            RETOBJ_STATE_NONE,
+            RETOBJ_WHERE_LOAD_ACCEPT_EXTENSIONS,
+            0, 0, "", TRUE };
     }
 }

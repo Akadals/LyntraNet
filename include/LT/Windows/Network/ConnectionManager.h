@@ -17,11 +17,15 @@ namespace LT
 		VEC<U_PTR<LTConnection>> m_connections;
 	public:
 		ConnectionManager() = default;
+		template <ProtocolType TProtocol>
 		LTConnection* NewConnection()
 		{
-			auto ret = std::make_unique<LTConnection>(); //m_connectionPool.Acquire();
-			m_connections.emplace_back(std::move(ret));
-			return ret.get();
+			auto connection = std::make_unique<LTConnection>(
+				std::make_unique<Transport<TProtocol>>());
+
+			auto* result = connection.get();
+			m_connections.emplace_back(std::move(connection));
+			return result;
 		}
 
 		LTConnection* operator[](LTSOCKET _socket)

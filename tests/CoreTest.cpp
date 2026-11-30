@@ -1,5 +1,3 @@
-#define LT_USE_CONSOLE_CAPTURE
-
 #include <iostream>
 #include <LT/Common/Utility/Concurrency/ConcurrentRingBuffer.h>
 #include <LT/LyntraNet.h>
@@ -10,10 +8,9 @@ using namespace LT;
 int main()
 {
 	LyntraServer server(IOBackendType::IOCP);
-	Listener<ProtocolType::TCP> listener(IPEndPoint(IPAddress::AnyIPv4(), 8000));
-
+	server.AddListener<ProtocolType::TCP>(IPEndPoint(IPAddress::AnyIPv4(), 8000));
 	server.Start();
-	std::cout << "Successfully started\n";
+	std::cout << "Server Successfully started\n";
 
 	while (true) Sleep(1);
 }

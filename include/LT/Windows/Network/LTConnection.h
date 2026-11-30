@@ -10,8 +10,8 @@ namespace LT
 	private:
 		U_PTR<ITransport> m_transport;
 	public:
-		LTConnection() :
-			m_transport(nullptr) {}
+		explicit LTConnection(U_PTR<ITransport> transport)
+			: m_transport(std::move(transport)) {}
 
 		ITransport* GetTransport() { return m_transport.get(); }
 		LTSOCKET GetSock() { return m_transport->Get(); }

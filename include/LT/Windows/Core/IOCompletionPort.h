@@ -14,20 +14,17 @@ namespace LT
 	private:
 		static const int THREAD_PER_PROCESSOR = 4;
 	private:
-		HANDLE m_completionPort;
-
 		WSADATA m_wsaData;
 		SYSTEM_INFO m_sysInfo;
 		DWORD m_processorSize;
-		HANDLE m_comPort;
 	public:
 		IOCompletionPort();
 		LTReturnObject Startup() override;
-		HANDLE* GetComPort() { return &m_comPort; }
 	private:
-		LTReturnObject OnAcceptCompleted(PACPTCTX _acptCtx); //TCP±â¹Ý
+		LTReturnObject OnAcceptCompleted(PACPTCTX _acptCtx);
 		
-		static unsigned WINAPI ThreadEntry(void* _this);
+		static unsigned WINAPI ThreadEntry(void* _this)
+		{ return static_cast<IOCompletionPort*>(_this)->Worker(); }
 		unsigned WINAPI Worker();
 	};
 }

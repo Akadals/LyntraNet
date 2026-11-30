@@ -12,54 +12,85 @@ namespace LT {
 	LTReturnObject IOCompletionPort::Startup() {
 		if (WSAStartup(MAKEWORD(2, 2), &m_wsaData) != 0)
 			return {
+				RETOBJ_STATE_UNAVAILABLE,
+				RETOBJ_WHERE_STARTUP,
 				RETOBJ_RSN_STARTUP,
 				RETOBJ_ERR_TYPE_OS };
 
-		if ((m_comPort = CreateIoCompletionPort(
+		if ((m_backendHandle = CreateIoCompletionPort(
 			INVALID_HANDLE_VALUE,
 			NULL, 0, m_processorSize)) == NULL)
 			return {
+				RETOBJ_STATE_UNAVAILABLE,
+				RETOBJ_WHERE_STARTUP,
 				RETOBJ_RSN_CICP,
 				RETOBJ_ERR_TYPE_OS };
 
 		for (int i = 0; i < m_processorSize; i++)
 			_beginthreadex(NULL, 0, ThreadEntry, this, 0, NULL);
 
-		std::cout << "Startup Completed\n";
-		return {};
+		return {
+			RETOBJ_STATE_NONE,
+			RETOBJ_WHERE_STARTUP };
 	}
 
 	LTReturnObject IOCompletionPort::OnAcceptCompleted(PACPTCTX _acptCtx) {
-		auto conn = m_connectionManager.NewConnection();
-		auto transport = std::make_unique<Transport<ProtocolType::TCP>>();//dynamic_cast<Transport<TCP>*>(conn->GetTransport());
+		auto conn = m_connectionManager.NewConnection<ProtocolType::TCP>();
+		auto transport = dynamic_cast<Transport<ProtocolType::TCP>*>(conn->GetTransport());
 		if (!transport)
 			return {
-				RETOBJ_RSN_ACPT,
-				RETOBJ_ERR_TYPE_OS };
+				RETOBJ_STATE_NOT_FOUND,
+				RETOBJ_WHERE_ON_ACCEPT_COMPLETED,
+				RETOBJ_RSN_TRANSPORT,
+				RETOBJ_ERR_TYPE_LT,
+				"Transport Not Found" };
 
 		transport->Set(_acptCtx->m_acceptSock);
 
 		auto listener = dynamic_cast<Listener<ProtocolType::TCP>*>(_acptCtx->m_ownerListener);
 		if (!listener)
 			return {
-				RETOBJ_RSN_ACPT,
-				RETOBJ_ERR_TYPE_OS };
+				RETOBJ_STATE_NOT_FOUND,
+				RETOBJ_WHERE_ON_ACCEPT_COMPLETED,
+				RETOBJ_RSN_LISTENER,
+				RETOBJ_ERR_TYPE_LT,
+				"Listener Not Found" };
 
 		switch (_acptCtx->m_acceptMode) {
-		case ACCEPT_EX:
+		case ACCEPT_EX: {
 			if (setsockopt(_acptCtx->m_acceptSock.m_sock, SOL_SOCKET, SO_UPDATE_ACCEPT_CONTEXT,
-				(char*)&listener->LTSocket(), sizeof(listener->LTSocket())) == SOCKET_ERROR)
-			{
+				(char*)&listener->LTSocket(), sizeof(listener->LTSocket())) == SOCKET_ERROR) {
 				closesocket(_acptCtx->m_acceptSock.m_sock);
-				//예외처리
+				return {
+					RETOBJ_STATE_UNAVAILABLE,
+					RETOBJ_WHERE_ON_ACCEPT_COMPLETED,
+					RETOBJ_RSN_SETSOCKOPT,
+					RETOBJ_ERR_TYPE_OS };
+			}
+
+			const HANDLE port = CreateIoCompletionPort(
+				reinterpret_cast<HANDLE>(_acptCtx->m_acceptSock.m_sock),
+				m_backendHandle, 0, 0);
+
+			if (port == nullptr) {
+				closesocket(_acptCtx->m_acceptSock.m_sock);
+				return {
+					RETOBJ_STATE_UNAVAILABLE,
+					RETOBJ_WHERE_ON_ACCEPT_COMPLETED,
+					RETOBJ_RSN_CICP,
+					RETOBJ_ERR_TYPE_OS };
 			}
 
 			listener->GetAcceptExSockAddrs(
-				transport.get(),
+				_acptCtx->m_acceptBuffer,
 				transport->GetLocalAddress(),
 				transport->GetRemoteAddress());
-			listener->PostAccept(transport.get());
+			listener->PostAccept(transport);
+
+			std::cout << transport->GetRemoteAddress()->GetIPAddress().ToString() <<
+				": " << transport->GetRemoteAddress()->Port() << "\n";
 			break;
+		}
 		case WSA_ACCEPT:
 			transport->GetLocalAddress()->Set(
 				_acptCtx->m_localAddress);
@@ -68,15 +99,17 @@ namespace LT {
 			break;
 		}
 
-		//transport->StartRecv(); //추가 처리 필요
+		if (transport->StartRecv() != ERROR_SUCCESS)
+			return {
+				RETOBJ_STATE_UNAVAILABLE,
+				RETOBJ_WHERE_ON_ACCEPT_COMPLETED,
+				RETOBJ_RSN_RECV,
+				RETOBJ_ERR_TYPE_OS };
 
 		_acptCtx->m_contextState.store(CONTEXT_COMPLETED);
-		return {};
-	}
-	unsigned __stdcall IOCompletionPort::ThreadEntry(void* _this) {
-		auto* self = static_cast<IOCompletionPort*>(_this);
-
-		return self->Worker();
+		return {
+			RETOBJ_STATE_NONE,
+			RETOBJ_WHERE_ON_ACCEPT_COMPLETED };
 	}
 	unsigned WINAPI IOCompletionPort::Worker() { //임시 스레드
 		DWORD byteTrans = 0;
@@ -91,7 +124,7 @@ namespace LT {
 			completionKey = 0;
 			overlapped = nullptr;
 
-			res = GQCS(m_comPort, &byteTrans, &completionKey, &overlapped, INFINITE);
+			res = GQCS(m_backendHandle, &byteTrans, &completionKey, &overlapped, INFINITE);
 			DWORD error = res ? ERROR_SUCCESS : GetLastError();
 
 			if (res)
@@ -101,6 +134,20 @@ namespace LT {
 					OnAcceptCompleted(accept);
 				else if (auto* io = dynamic_cast<IOCTX*>(context))
 				{
+					if (res && io->m_ioType == IOTYPE::READING && byteTrans > 0) {
+						auto* transport = io->m_ownerTransport;
+
+						transport->CommitRecv(byteTrans);
+						const std::string received = transport->ReadAndConsumeRecv();
+						if (auto* tcp = dynamic_cast<Transport<ProtocolType::TCP>*>(transport)) {
+							const auto* remote = tcp->GetRemoteAddress();
+
+							std::cout << "From " << remote->GetIPAddress().ToString()
+								<< ':' << remote->Port() << "> "
+								<< received << std::flush;
+						}
+						transport->StartRecv();
+					}
 
 				}
 			}

@@ -59,6 +59,8 @@ namespace LT
 		IPEndPoint	m_remoteAddress;	//Accept에서만 사용 PostAccept는 사용하지않음
 		//Union 사용
 
+		char m_acceptBuffer[2 * static_cast<DWORD>(sizeof(SOCKADDR_STORAGE)) + 16];
+
 		AcceptContext() :
 			m_acceptMode(ACCEPT_EX),
 			m_acceptSock(LTSOCKET::INVALID()),
@@ -67,6 +69,8 @@ namespace LT
 			ZeroMemory(&m_overlapped, sizeof(OVERLAPPED));
 		}
 	};
+
+	class ITransport;
 
 	struct alignas(64) IOContext : public IContext
 	{
@@ -77,7 +81,9 @@ namespace LT
 
 		IOContext() : 
 			m_ownerTransport(nullptr),
-			m_wsaBuf{} {}
+			m_wsaBuf{} {
+			ZeroMemory(&m_overlapped, sizeof(OVERLAPPED));
+		}
 	};
 }
 #endif
