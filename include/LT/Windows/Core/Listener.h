@@ -126,8 +126,8 @@ namespace LT
 			_In_		const IPEndPoint& _endpoint) :
 			IListener(ProtocolType::UDP, _endpoint) {}
 
-		LTReturnObject Bind()	override { return{}; }
-		LTReturnObject Close()	override { return{}; }
+		LTReturnObject Bind()	override;
+		LTReturnObject Close()	override;
 	};
 	template<>
 	class Listener<ProtocolType::QUIC> : public IListener

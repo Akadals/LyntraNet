@@ -80,9 +80,11 @@ namespace LT {
 
         m_state = LSTNR_LISTENING;
 
+        const std::string str = "Listening on port " + std::to_string(m_localEndpoint.Port());
         return {
             RETOBJ_STATE_NONE,
-            RETOBJ_WHERE_LISTEN };
+            RETOBJ_WHERE_LISTEN,
+            0,0, str.c_str() };
     }
 
     inline LTReturnObject Listener<ProtocolType::TCP>::Close() {

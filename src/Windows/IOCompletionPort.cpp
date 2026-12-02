@@ -76,9 +76,6 @@ namespace LT {
 				transport->GetLocalAddress(),
 				transport->GetRemoteAddress());
 			listener->PostAccept(transport);
-
-			std::cout << transport->GetRemoteAddress()->GetIPAddress().ToString() <<
-				": " << transport->GetRemoteAddress()->Port() << "\n";
 			break;
 		}
 		case WSA_ACCEPT:
@@ -97,9 +94,14 @@ namespace LT {
 				RETOBJ_ERR_TYPE_OS };
 
 		_acptCtx->m_contextState.store(CONTEXT_COMPLETED);
+
+		const std::string address =
+			"Connected From: " + transport->GetRemoteAddress()->GetIPAddress().ToString() +
+			": " + std::to_string(transport->GetRemoteAddress()->Port());
 		return {
 			RETOBJ_STATE_NONE,
-			RETOBJ_WHERE_ON_ACCEPT_COMPLETED };
+			RETOBJ_WHERE_ON_ACCEPT_COMPLETED ,
+			0,0, address.c_str() };
 	}
 	unsigned WINAPI IOCompletionPort::Worker() { //임시 스레드
 		DWORD byteTrans = 0;
@@ -128,15 +130,20 @@ namespace LT {
 						auto* transport = io->m_ownerTransport;
 
 						transport->CommitRecv(byteTrans);
+						LTReturnObject{
+							RETOBJ_STATE_NONE,
+							RETOBJ_WHERE_IOCP_WORKER_RECV };
+						//Test
 						const std::string received = transport->ReadAndConsumeRecv();
 						if (auto* tcp = dynamic_cast<Transport<ProtocolType::TCP>*>(transport)) {
 							const auto* remote = tcp->GetRemoteAddress();
 
-							std::cout << "From " << remote->GetIPAddress().ToString()
-								<< ':' << remote->Port() << "> "
+							std::cout << "[Message] \tFrom " << remote->GetIPAddress().ToString()
+								<< ':' << remote->Port() << " > "
 								<< received << std::flush;
 						}
 						transport->StartRecv();
+						//Test
 					}
 
 				}

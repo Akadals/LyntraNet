@@ -1,5 +1,8 @@
 add_executable(CoreTest CoreTest.cpp)
-target_compile_definitions(LyntraNet PRIVATE LT_PRINT_RETURN_ALLWAYS)
+target_compile_definitions(LyntraNet PRIVATE LT_PRINT_RETURN_OBJECT)
+target_compile_definitions(LyntraNet PRIVATE LT_PRINT_RETURN_TO_STRING)
+target_compile_definitions(LyntraNet PRIVATE LT_PRINT_RETURN_COMPLETED)
+target_compile_definitions(LyntraNet PRIVATE LT_PRINT_RETURN_ERROR)
 target_link_libraries(CoreTest PRIVATE LyntraNet)
 target_include_directories(CoreTest PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
 

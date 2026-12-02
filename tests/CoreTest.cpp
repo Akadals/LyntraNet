@@ -9,8 +9,8 @@ int main()
 {
 	LyntraServer server(IOBackendType::IOCP);
 	server.AddListener<ProtocolType::TCP>(IPEndPoint(IPAddress::AnyIPv4(), 8000));
+	server.AddListener<ProtocolType::TCP>(IPEndPoint(IPAddress::AnyIPv4(), 8001));
 	server.Start();
-	std::cout << "Server Successfully started\n";
 
 	while (true) Sleep(1);
 }
