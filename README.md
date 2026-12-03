@@ -2,6 +2,8 @@
 
 <div align="center">
 
+<img src="docs/lyntranet-logo.png" alt="LyntraNet logo" width="640">
+
 ### Latency-Native Transport Network
 
 **A low-level, performance-oriented networking foundation for multiplayer games.**
