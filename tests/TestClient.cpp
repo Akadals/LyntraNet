@@ -2,13 +2,14 @@
 #define NOMINMAX
 
 #include <winsock2.h>
+#include <ws2tcpip.h>
+
+#include <algorithm>
+#include <climits>
+#include <cstddef>
 #include <iostream>
-#include <vector>
 #include <string>
-#include <sstream>
-#include <chrono>
-#include <thread>
-#include <cstdint>
+#include <string_view>
 
 #ifdef _MSC_VER
 #pragma comment(lib, "Ws2_32.lib")
@@ -18,336 +19,104 @@ namespace
 {
     constexpr unsigned short ServerPort = 8000;
 
-    constexpr int MaxClients = 50000;
-    constexpr int MaxDuration = 30;
-
-    constexpr auto SendInterval =
-        std::chrono::milliseconds(250);
-
-    struct DummyClient
+    bool SendAll(SOCKET sock, std::string_view bytes)
     {
-        SOCKET socket = INVALID_SOCKET;
-
-        uint64_t sentMessages = 0;
-        uint64_t sentBytes = 0;
-    };
-
-    std::vector<DummyClient> clients;
-
-    bool ConnectClient()
-    {
-        SOCKET sock = socket(
-            AF_INET,
-            SOCK_STREAM,
-            IPPROTO_TCP
-        );
-
-        if (sock == INVALID_SOCKET)
+        while (!bytes.empty())
         {
-            std::cerr << "socket failed: "
-                << WSAGetLastError() << '\n';
+            const int size = static_cast<int>(
+                std::min(bytes.size(), static_cast<std::size_t>(INT_MAX)));
 
-            return false;
+            const int sent = send(sock, bytes.data(), size, 0);
+
+            if (sent == SOCKET_ERROR)
+            {
+                std::cerr << "send failed: " << WSAGetLastError() << '\n';
+                return false;
+            }
+
+            if (sent == 0)
+            {
+                std::cerr << "send returned zero bytes.\n";
+                return false;
+            }
+
+            bytes.remove_prefix(static_cast<std::size_t>(sent));
         }
-
-        sockaddr_in address{};
-
-        address.sin_family = AF_INET;
-        address.sin_port = htons(ServerPort);
-        address.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
-
-        if (connect(
-            sock,
-            reinterpret_cast<const sockaddr*>(&address),
-            sizeof(address)) == SOCKET_ERROR)
-        {
-            std::cerr << "connect failed: "
-                << WSAGetLastError() << '\n';
-
-            closesocket(sock);
-
-            return false;
-        }
-
-        // 송수신이 테스트 루프를 블로킹하지 않도록 설정
-        u_long nonBlocking = 1;
-
-        if (ioctlsocket(
-            sock,
-            FIONBIO,
-            &nonBlocking) == SOCKET_ERROR)
-        {
-            closesocket(sock);
-            return false;
-        }
-
-        clients.push_back({ sock, 0, 0 });
 
         return true;
     }
 
-    void ConnectClients(int count)
+    int RunChat(SOCKET sock)
     {
-        if (count <= 0 ||
-            count > MaxClients -
-            static_cast<int>(clients.size()))
+        constexpr char ServerAddress[] = "fe80::96bd:7933:f54a:60f3";
+
+        sockaddr_in6 server{};
+        server.sin6_family = AF_INET6;
+        server.sin6_port = htons(ServerPort);
+        server.sin6_scope_id = 13;
+
+        if (InetPtonA(AF_INET6, ServerAddress, &server.sin6_addr) != 1)
         {
-            std::cerr << "Invalid client count.\n";
-            return;
+            std::cerr << "Invalid server IPv6 address.\n";
+            return 1;
         }
 
-        int success = 0;
-
-        for (int i = 0; i < count; ++i)
+        if (connect(sock, reinterpret_cast<const sockaddr*>(&server),
+            sizeof(server)) == SOCKET_ERROR)
         {
-            if (ConnectClient())
-            {
-                ++success;
-            }
+            std::cerr << "connect failed: " << WSAGetLastError() << '\n';
+            return 1;
         }
 
-        std::cout << "[CONNECT] "
-            << success << "/" << count
-            << " connected.\n";
-    }
+        std::cout << "Connected to [" << ServerAddress << "]: " << ServerPort << '\n'
+            << "Type a message or /quit to exit.\n";
 
-    void DisconnectClients()
-    {
-        for (auto& client : clients)
-        {
-            if (client.socket == INVALID_SOCKET)
-                continue;
-
-            shutdown(client.socket, SD_BOTH);
-            closesocket(client.socket);
-
-            client.socket = INVALID_SOCKET;
-        }
-
-        clients.clear();
-
-        std::cout << "[DISCONNECT] All clients closed.\n";
-    }
-
-    void PrintStatus()
-    {
-        uint64_t totalMessages = 0;
-        uint64_t totalBytes = 0;
-        int activeClients = 0;
-
-        for (const auto& client : clients)
-        {
-            if (client.socket != INVALID_SOCKET)
-                ++activeClients;
-
-            totalMessages += client.sentMessages;
-            totalBytes += client.sentBytes;
-        }
-
-        std::cout
-            << "\n===== Client Status =====\n"
-            << "Active Clients : " << activeClients << '\n'
-            << "Sent Messages  : " << totalMessages << '\n'
-            << "Sent Bytes     : " << totalBytes << '\n'
-            << "=========================\n\n";
-    }
-
-    void CloseClient(DummyClient& client)
-    {
-        if (client.socket != INVALID_SOCKET)
-        {
-            closesocket(client.socket);
-            client.socket = INVALID_SOCKET;
-        }
-    }
-
-    // 에코 서버의 응답 수신
-    void ReceiveResponse(DummyClient& client)
-    {
-        char buffer[4096];
-
-        int received = recv(
-            client.socket,
-            buffer,
-            sizeof(buffer),
-            0
-        );
-
-        if (received == 0)
-        {
-            CloseClient(client);
-        }
-        else if (received == SOCKET_ERROR)
-        {
-            if (WSAGetLastError() != WSAEWOULDBLOCK)
-            {
-                CloseClient(client);
-            }
-        }
-    }
-
-    void RunLoadTest(int seconds)
-    {
-        if (seconds <= 0 || seconds > MaxDuration)
-        {
-            std::cerr << "Invalid test duration.\n";
-            return;
-        }
-
-        if (clients.empty())
-        {
-            std::cerr << "No connected clients.\n";
-            return;
-        }
-
-        const std::string message = "Dummy Test Message\n";
-
-        const auto start =
-            std::chrono::steady_clock::now();
-
-        const auto end =
-            start + std::chrono::seconds(seconds);
-
-        std::cout << "[TEST] Started.\n";
-
-        while (std::chrono::steady_clock::now() < end)
-        {
-            for (auto& client : clients)
-            {
-                if (client.socket == INVALID_SOCKET)
-                    continue;
-
-                int sent = send(
-                    client.socket,
-                    message.data(),
-                    static_cast<int>(message.size()),
-                    0
-                );
-
-                if (sent > 0)
-                {
-                    client.sentBytes += sent;
-
-                    if (sent == message.size())
-                    {
-                        ++client.sentMessages;
-                    }
-                    else
-                    {
-                        // 불완전한 메시지 전송 시 연결 종료
-                        CloseClient(client);
-                        continue;
-                    }
-                }
-                else if (sent == SOCKET_ERROR)
-                {
-                    if (WSAGetLastError() != WSAEWOULDBLOCK)
-                    {
-                        CloseClient(client);
-                        continue;
-                    }
-                }
-
-                ReceiveResponse(client);
-            }
-
-            std::this_thread::sleep_for(SendInterval);
-        }
-
-        std::cout << "[TEST] Finished.\n";
-
-        PrintStatus();
-    }
-
-    void PrintHelp()
-    {
-        std::cout
-            << "\n===== Dummy Client =====\n"
-            << "/Connect n  : Connect clients\n"
-            << "/Attack m   : Run load test\n"
-            << "/Status     : Print status\n"
-            << "/Disconnect : Disconnect all\n"
-            << "/Help       : Print commands\n"
-            << "/Quit       : Exit\n"
-            << "========================\n\n";
-    }
-
-    void RunClient()
-    {
-        PrintHelp();
-
-        std::string line;
+        std::string message;
 
         while (true)
         {
             std::cout << "> ";
 
-            if (!std::getline(std::cin, line))
+            if (!std::getline(std::cin, message) || message == "/quit")
                 break;
 
-            std::istringstream stream(line);
+            if (message.empty())
+                continue;
 
-            std::string command;
-            int value = 0;
+            message.push_back('\n');
 
-            stream >> command;
-
-            if (command == "/Connect")
-            {
-                if (stream >> value)
-                    ConnectClients(value);
-            }
-            else if (command == "/Attack")
-            {
-                if (stream >> value)
-                    RunLoadTest(value);
-            }
-            else if (command == "/Status")
-            {
-                PrintStatus();
-            }
-            else if (command == "/Disconnect")
-            {
-                DisconnectClients();
-            }
-            else if (command == "/Help")
-            {
-                PrintHelp();
-            }
-            else if (command == "/Quit")
-            {
-                break;
-            }
-            else
-            {
-                std::cerr << "Unknown command.\n";
-            }
+            if (!SendAll(sock, message))
+                return 1;
         }
 
-        DisconnectClients();
+        shutdown(sock, SD_SEND);
+        return 0;
     }
 }
 
 int main()
 {
     WSADATA data{};
-
-    int error = WSAStartup(
-        MAKEWORD(2, 2),
-        &data
-    );
+    const int error = WSAStartup(MAKEWORD(2, 2), &data);
 
     if (error != 0)
     {
-        std::cerr << "WSAStartup failed: "
-            << error << '\n';
-
+        std::cerr << "WSAStartup failed: " << error << '\n';
         return 1;
     }
 
-    RunClient();
+    const SOCKET sock = socket(AF_INET6, SOCK_STREAM, IPPROTO_TCP);
 
+    if (sock == INVALID_SOCKET)
+    {
+        std::cerr << "socket failed: " << WSAGetLastError() << '\n';
+        WSACleanup();
+        return 1;
+    }
+
+    const int result = RunChat(sock);
+
+    closesocket(sock);
     WSACleanup();
-
-    return 0;
+    return result;
 }
