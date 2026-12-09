@@ -30,18 +30,19 @@ namespace LT {
 			switch (listener->Protocol()) {
 			case ProtocolType::TCP: {
 				//임시 Transport
+				//에러 추가
 				Transport<ProtocolType::TCP> transport;
 				auto tcpListner = dynamic_cast<Listener<ProtocolType::TCP>*>(listener.get());
 				tcpListner->SetBackend(m_backend.get());
-				tcpListner->Bind();
-				tcpListner->Listen();
-				tcpListner->ReserveAccept(&transport);
+				if (!tcpListner->Bind().IsSuccess()) break;
+				if (!tcpListner->Listen().IsSuccess()) break;
+				if (!tcpListner->ReserveAccept(&transport).IsSuccess()) break;
 				break;
 			}
 			case ProtocolType::UDP: {
 				auto udpListner = dynamic_cast<Listener<ProtocolType::UDP>*>(listener.get());
 				udpListner->SetBackend(m_backend.get());
-				udpListner->Bind();
+				if(!udpListner->Bind().IsSuccess()) break;
 				break;
 			}
 			case ProtocolType::QUIC:
