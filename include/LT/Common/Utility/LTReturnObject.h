@@ -5,6 +5,7 @@
 #include <optional>
 #include <utility>
 #include <string_view>
+#include <exception>
 #include <WinSock2.h>
 
 #define RETOBJ_STATE_NONE					200
@@ -55,6 +56,7 @@
 #define RETOBJ_RSN_GQCS						0x002000Eu
 #define RETOBJ_RSN_TRANSPORT				0x002000Fu
 #define RETOBJ_RSN_LISTENER					0x0020010u
+#define RETOBJ_RSN_GETSOCKNAME				0x0020011u
 
 #define RETOBJ_ERR_TYPE_OS					1
 #define RETOBJ_ERR_TYPE_LT					2
@@ -65,7 +67,29 @@
 #define LT_RETURN_FORMAT(value) (value)
 #endif
 
+#ifdef LT_NODISCARD_RETURN_OBJECT
+#define CLASS class [[nodiscard]]
+#else
+#define CLASS class
+#endif
+
 namespace LT {
+	enum class LTErrorType {
+
+	};
+	enum class LTErrorWhere {
+
+	};
+
+	struct LTError {
+		int16_t			statusCode;
+		int32_t			nativeErrorCode;
+		LTErrorType		type;
+		LTErrorWhere	where;
+	};
+
+	/// 구조 개선 필요
+
 
 	class ReturnObject {
 	protected:
@@ -202,7 +226,7 @@ namespace LT {
 #undef LT_REASON_CASE
 	};
 
-	class LTReturnObject : public ReturnObject
+	CLASS LTReturnObject : public ReturnObject
 	{
 	public:
 		LTReturnObject() :
@@ -238,7 +262,7 @@ namespace LT {
 	};
 
 	template<typename T>
-	class LTReturnValue : public LTReturnObject
+	CLASS LTReturnValue : public LTReturnObject
 	{
 	private:
 		T m_value;
@@ -271,6 +295,10 @@ namespace LT {
 			_In_ T _returnObjectValue = T{}) :
 			m_value(_returnObjectValue) {}
 		const T& Value() const { return m_value; }
+	};
+
+	class LTException : public std::exception {
+
 	};
 }
 

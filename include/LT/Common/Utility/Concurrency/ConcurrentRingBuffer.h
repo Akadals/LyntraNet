@@ -222,6 +222,15 @@ namespace LT {
 		size_t SizeImpl()	const noexcept;
 	};
 
+	struct ZeroCopyReadView
+	{
+		std::string_view first;
+		std::string_view second;
+
+		size_t Size() const noexcept { return first.size() + second.size(); }
+		bool Empty() const noexcept { return first.empty() && second.empty(); }
+	};
+
 	template<size_t Size>
 	class RingBuffer<ZeroCopy, Size> {
 	public:

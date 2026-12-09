@@ -3,15 +3,6 @@
 namespace LT {
 	template<ProtocolType TProtocol>
 	LTReturnObject LyntraServer::AddListener(const IPEndPoint& _endpoint) {
-		for (auto& listener : m_listeners) {
-			if (_endpoint.Port() == listener->LocalEndPoint().Port())
-				return {
-					RETOBJ_STATE_CONFLICT,
-					RETOBJ_WHERE_ADDLISTENER,
-					RETOBJ_RSN_LISTENER,
-					RETOBJ_ERR_TYPE_LT,
-					(std::to_string(_endpoint.Port()) + " port is already assigned.").c_str() };
-		}
 		auto listener = std::make_unique<Listener<TProtocol>>(_endpoint);
 		m_listeners.emplace_back(std::move(listener));
 
@@ -20,35 +11,7 @@ namespace LT {
 			RETOBJ_WHERE_ADDLISTENER };
 	}
 	template<ProtocolType TProtocol>
-	LTReturnObject LyntraServer::AddListener(UINT16 _port) {
-		for (auto& listener : m_listeners) {
-			if (_port == listener->LocalEndPoint().Port())
-				return {
-					RETOBJ_STATE_CONFLICT,
-					RETOBJ_WHERE_ADDLISTENER,
-					RETOBJ_RSN_LISTENER,
-					RETOBJ_ERR_TYPE_LT,
-					(std::to_string(_port) + " port is already assigned.").c_str() };
-		}
-		auto listener = std::make_unique<Listener<TProtocol>>(
-			IPEndPoint(IPAddress::AnyIPv4(), _port));
-		m_listeners.emplace_back(std::move(listener));
-
-		return {
-			RETOBJ_STATE_NONE,
-			RETOBJ_WHERE_ADDLISTENER };
-	}
-	template<ProtocolType TProtocol>
 	LTReturnObject LyntraServer::AddListener(const IPAddress& _address, UINT16 _port) {
-		for (auto& listener : m_listeners) {
-			if (_port == listener->LocalEndPoint().Port())
-				return {
-					RETOBJ_STATE_CONFLICT,
-					RETOBJ_WHERE_ADDLISTENER,
-					RETOBJ_RSN_LISTENER,
-					RETOBJ_ERR_TYPE_LT,
-					(std::to_string(_port) + " port is already assigned.").c_str() };
-		}
 		auto listener = std::make_unique<Listener<TProtocol>>(
 			IPEndPoint(_address, _port));
 		m_listeners.emplace_back(std::move(listener));
@@ -107,9 +70,4 @@ namespace LT {
 	template LTReturnObject LyntraServer::AddListener<ProtocolType::UDP>(const IPAddress& _address, UINT16 _port);
 	template LTReturnObject LyntraServer::AddListener<ProtocolType::QUIC>(const IPAddress& _address, UINT16 _port);
 	template LTReturnObject LyntraServer::AddListener<ProtocolType::KCP>(const IPAddress& _address, UINT16 _port);
-
-	template LTReturnObject LyntraServer::AddListener<ProtocolType::TCP>(UINT16 _port);
-	template LTReturnObject LyntraServer::AddListener<ProtocolType::UDP>(UINT16 _port);
-	template LTReturnObject LyntraServer::AddListener<ProtocolType::QUIC>(UINT16 _port);
-	template LTReturnObject LyntraServer::AddListener<ProtocolType::KCP>(UINT16 _port);
 }

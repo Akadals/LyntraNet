@@ -4,26 +4,10 @@ namespace LT {
 	IPAddress::IPAddress(const char* ip)
 		: m_ipVersion(IPVersion::INVALID) {
 		if (auto ipv4 = ParseToIPv4(ip)) {
-			m_ipAddress.ipv4.m_address = *ipv4;
-
-			if (inet_ntop(
-				AF_INET,
-				&m_ipAddress.ipv4.m_address,
-				m_ipAddress.ipv4.m_addressStr,
-				sizeof(m_ipAddress.ipv4.m_addressStr)) != nullptr) {
-				m_ipVersion = IPVersion::IPv4;
-			}
+			*this = IPAddress(*ipv4);
 		}
 		else if (auto ipv6 = ParseToIPv6(ip)) {
-			m_ipAddress.ipv6.m_address = *ipv6;
-
-			if (inet_ntop(
-				AF_INET6,
-				&m_ipAddress.ipv6.m_address,
-				m_ipAddress.ipv6.m_addressStr,
-				sizeof(m_ipAddress.ipv6.m_addressStr)) != nullptr) {
-				m_ipVersion = IPVersion::IPv6;
-			}
+			*this = IPAddress(*ipv6);
 		}
 	}
 	IPAddress::IPAddress(const IN_ADDR& ipv4)
@@ -41,7 +25,9 @@ namespace LT {
 	}
 
 	IPAddress::IPAddress(const IN6_ADDR& ipv6)
-		: m_ipVersion(IPVersion::IPv6) {
+		: m_ipVersion(IN6_IS_ADDR_V4MAPPED(&ipv6)
+			? IPVersion::DualStack
+			: IPVersion::IPv6) {
 		m_ipAddress.ipv6.m_address = ipv6;
 
 		if (inet_ntop(
@@ -64,21 +50,25 @@ namespace LT {
 		if (m_ipVersion == IPVersion::IPv6) {
 			const auto& addr = m_ipAddress.ipv6.m_address;
 
-			if (IN6_IS_ADDR_LOOPBACK(&addr))
-				return TRUE;
-
-			if (IN6_IS_ADDR_V4MAPPED(&addr))
-				return addr.s6_addr[12] == 127;
+			return IN6_IS_ADDR_LOOPBACK(&addr);
 		}
+
+		if (IsDualStack())
+			return m_ipAddress.ipv6.m_address.s6_addr[12] == 127;
 
 		return FALSE;
 	}
 	BOOL IPAddress::IsBroadcast() const {
-		if (m_ipVersion != IPVersion::IPv4)
-			return FALSE;
+		if (IsIPv4())
+			return m_ipAddress.ipv4.m_address.s_addr == INADDR_BROADCAST;
 
-		return m_ipAddress.ipv4.m_address.s_addr
-			== INADDR_BROADCAST;
+		if (IsDualStack()) {
+			const auto& addr = m_ipAddress.ipv6.m_address;
+			constexpr UCHAR broadcast[] = { 255, 255, 255, 255 };
+			return std::memcmp(addr.s6_addr + 12, broadcast, sizeof(broadcast)) == 0;
+		}
+
+		return FALSE;
 	}
 	BOOL IPAddress::IsLinkLocalAllNodes() const {
 		if (m_ipVersion != IPVersion::IPv6)
@@ -104,6 +94,7 @@ namespace LT {
 			return m_ipAddress.ipv4.m_address.s_addr
 				== ip.m_ipAddress.ipv4.m_address.s_addr;
 		case IPVersion::IPv6:
+		case IPVersion::DualStack:
 			return std::memcmp(
 				&m_ipAddress.ipv6.m_address,
 				&ip.m_ipAddress.ipv6.m_address,
@@ -116,11 +107,12 @@ namespace LT {
 		return !(*this == ip);
 	}
 	std::string IPAddress::ToString() const {
-		if (m_ipVersion == IPVersion::IPv4)
-			return m_ipAddress.ipv4.m_addressStr;
-		else if (m_ipVersion == IPVersion::IPv6)
-			return m_ipAddress.ipv6.m_addressStr;
-		return "";
+		switch (m_ipVersion) {
+		case IPVersion::IPv4: return m_ipAddress.ipv4.m_addressStr;
+		case IPVersion::IPv6:
+		case IPVersion::DualStack: return m_ipAddress.ipv6.m_addressStr;
+		default: return "";
+		}
 	}
 	std::optional<IN_ADDR> IPAddress::ParseToIPv4(const char* ip) {
 		if (ip == nullptr)
@@ -158,5 +150,9 @@ namespace LT {
 
 		IN6_ADDR address{};
 		return InetPtonA(AF_INET6, _ip, &address) == 1;
+	}
+	BOOL IPAddress::IsValidMappedIPv4(const char* ip) {
+		const auto address = ParseToIPv6(ip);
+		return address && IN6_IS_ADDR_V4MAPPED(&*address);
 	}
 }

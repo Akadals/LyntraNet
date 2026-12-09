@@ -58,10 +58,6 @@ namespace LT
 		LTReturnObject AddListener(
 			_In_ const IPAddress& _address,
 			_In_ UINT16 _port);
-
-		template<ProtocolType TProtocol>
-		LTReturnObject AddListener(
-			_In_ UINT16 _port);
 	};
 }
 

@@ -8,7 +8,7 @@ using namespace LT;
 int main()
 {
 	LyntraServer server(IOBackendType::IOCP);
-	server.AddListener<ProtocolType::TCP>(IPEndPoint(IPAddress::AnyIPv6(), 8000));
+	server.AddListener<ProtocolType::TCP>(IPEndPoint(IPAddress::AnyDualStack(), 8000));
 	server.Start();
 
 	while (true) Sleep(1);

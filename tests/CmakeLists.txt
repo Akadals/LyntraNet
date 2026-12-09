@@ -7,7 +7,9 @@ target_link_libraries(CoreTest PRIVATE LyntraNet)
 target_include_directories(CoreTest PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
 
 add_executable(TestClient TestClient.cpp)
+add_executable(TestClientIPv4 TestClientIPv4.cpp)
 
 target_link_libraries(TestClient PRIVATE ws2_32)
+target_link_libraries(TestClientIPv4 PRIVATE ws2_32)
 
 add_test(NAME LyntraNetTests COMMAND CoreTest)

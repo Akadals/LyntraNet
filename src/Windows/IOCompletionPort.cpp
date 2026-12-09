@@ -130,17 +130,18 @@ namespace LT {
 						auto* transport = io->m_ownerTransport;
 
 						transport->CommitRecv(byteTrans);
+						auto received = transport->AcquireRead();
 						LTReturnObject{
 							RETOBJ_STATE_NONE,
 							RETOBJ_WHERE_IOCP_WORKER_RECV };
 						//Test
-						const std::string received = transport->ReadAndConsumeRecv();
 						if (auto* tcp = dynamic_cast<Transport<ProtocolType::TCP>*>(transport)) {
 							const auto* remote = tcp->GetRemoteAddress();
 
 							std::cout << "[Message] \tFrom " << remote->GetIPAddress().ToString()
 								<< ':' << remote->Port() << " > "
-								<< received << std::flush;
+								<< received.first << received.second << "\n";
+							transport->CommitRead(received.Size());
 						}
 						transport->StartRecv();
 						//Test

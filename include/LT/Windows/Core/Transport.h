@@ -30,32 +30,26 @@ namespace LT
 		char* RecvPtr() {return nullptr;}
 		char* SendPtr() {return nullptr;}
 
+		//Send Recv구분 필요
 		void CommitRecv(DWORD bytes) { m_recvBuffer.CommitWrite(bytes); }
-		// #include <string>
-		std::string ReadAndConsumeRecv()
-		{
+		void CommitRead(size_t _size) { m_recvBuffer.CommitRead(_size); }
+		ZeroCopyReadView AcquireRead() {
 			const auto region = m_recvBuffer.AcquireReadRegion();
-
-			std::string received;
-			received.reserve(region.firstSize + region.secondSize);
+			ZeroCopyReadView view{};
 
 			if (region.firstSize != 0) {
-				received.append(
+				view.first = std::string_view(
 					reinterpret_cast<const char*>(region.firstPtr),
 					region.firstSize);
 			}
 
 			if (region.secondSize != 0) {
-				received.append(
+				view.second = std::string_view(
 					reinterpret_cast<const char*>(region.secondPtr),
 					region.secondSize);
 			}
 
-			if (!received.empty()) {
-				m_recvBuffer.CommitRead(received.size());
-			}
-
-			return received;
+			return view;
 		}
 	};
 

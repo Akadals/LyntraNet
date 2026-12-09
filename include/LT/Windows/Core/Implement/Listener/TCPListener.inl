@@ -15,6 +15,18 @@ namespace LT {
                 RETOBJ_RSN_SOCK, 
                 RETOBJ_ERR_TYPE_OS };
 
+        if (m_localEndpoint.GetIPAddress().IsDualStack()) {
+            DWORD ipv6Only = 0;
+            if ((setsockopt(
+                m_listenSock.m_sock,
+                IPPROTO_IPV6,
+                IPV6_V6ONLY,
+                reinterpret_cast<const char*>(&ipv6Only),
+                sizeof(ipv6Only))) == SOCKET_ERROR)
+                    std::cout << "setsockopt Error: "
+                    << WSAGetLastError() << '\n';
+        }
+
         if (::bind(
             m_listenSock.m_sock,
             m_localEndpoint.Data(),
@@ -33,11 +45,33 @@ namespace LT {
                 RETOBJ_ERR_TYPE_OS };
         }
 
+        if (m_localEndpoint.Port() == 0) {
+            SOCKADDR_STORAGE boundAddress{};
+            int nameLen = sizeof(boundAddress);
+            auto* name = reinterpret_cast<sockaddr*>(&boundAddress);
+
+            if (::getsockname(m_listenSock.m_sock, name, &nameLen) == SOCKET_ERROR) {
+                if (closesocket(m_listenSock.m_sock) == SOCKET_ERROR)
+                    return {
+                        RETOBJ_STATE_UNAVAILABLE,
+                        RETOBJ_WHERE_BIND,
+                        RETOBJ_RSN_SOCK,
+                        RETOBJ_ERR_TYPE_OS };
+                return {
+                    RETOBJ_STATE_UNAVAILABLE,
+                    RETOBJ_WHERE_BIND,
+                    RETOBJ_RSN_GETSOCKNAME,
+                    RETOBJ_ERR_TYPE_OS };
+            }
+            else m_localEndpoint.Set(name, nameLen);
+        }
+
+        // IOCP가 아닌경우 수정
         if (CICP(
             SocketHandle(),
             m_backend->Handle(),
             reinterpret_cast<ULONG_PTR>(this),
-            0) == INVALID_HANDLE_VALUE) {
+            0) == NULL) {
             closesocket(m_listenSock.m_sock);
             m_listenSock.m_sock = INVALID_SOCKET;
 
