@@ -16,7 +16,9 @@ jobs:
       - name: Checkout LyntraNet
         uses: actions/checkout@v4
         with:
+          path: upstream
           fetch-depth: 1
+          persist-credentials: false
 
       - name: Checkout Template
         uses: actions/checkout@v4
@@ -29,11 +31,12 @@ jobs:
 
       - name: Sync Files
         run: |
-          rsync -av --delete \
+          rsync -av --checksum --delete \
             --exclude='.git/' \
             --exclude='.github/' \
             --exclude='TemplateOnly/' \
-            ./ template/
+            --exclude='/template/' \
+            upstream/ template/
 
       - name: Commit and Push
         working-directory: template
