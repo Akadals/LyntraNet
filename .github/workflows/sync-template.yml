@@ -31,7 +31,7 @@ jobs:
 
       - name: Sync Files
         run: |
-          rsync -av --delete \
+          rsync -av --checksum --delete \
             --exclude='.git/' \
             --exclude='.github/' \
             --exclude='TemplateOnly/' \
