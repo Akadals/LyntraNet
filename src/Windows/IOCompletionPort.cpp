@@ -33,20 +33,20 @@ namespace LT {
 			RETOBJ_STATE_NONE,
 			RETOBJ_WHERE_STARTUP };
 	}
-	void IOCompletionPort::DispatchCompletion(const OVERLAPPED_ENTRY& entry) {
-		if (!entry.lpOverlapped)
+	void IOCompletionPort::DispatchCompletion(const OVERLAPPED_ENTRY& _entry) {
+		if (!_entry.lpOverlapped)
 			return;
 
 		auto* ctx = CONTAINING_RECORD(
-			entry.lpOverlapped,
+			_entry.lpOverlapped,
 			IOContext,
 			overlapped);
 
 		const DWORD bytes =
-			entry.dwNumberOfBytesTransferred;
+			_entry.dwNumberOfBytesTransferred;
 
 		const LONG status =
-			static_cast<LONG>(entry.lpOverlapped->Internal);
+			static_cast<LONG>(_entry.lpOverlapped->Internal);
 
 		if (status < 0) [[unlikely]]
 		{
@@ -61,31 +61,97 @@ namespace LT {
 			OnAcceptCompleted(static_cast<PACPTREQ>(ctx));
 			break;
 		case IOOperation::RECV:
-			OnRecvCompleted(
-				static_cast<PIOCTX>(ctx), bytes);
+			OnRecvCompleted(static_cast<PIOCTX>(ctx), bytes);
 			break;
-
 		case IOOperation::SEND:
-			OnSendCompleted(
-				static_cast<PIOCTX>(ctx), bytes);
+			OnSendCompleted(static_cast<PIOCTX>(ctx), bytes);
 			break;
 
 		default:
 			break;
 		}
 	}
-	LTReturnObject IOCompletionPort::OnRecvCompleted(PIOCTX ioCtx, DWORD byteTrans)
-	{
-		return LTReturnObject();
+	LTReturnObject IOCompletionPort::OnRecvCompleted(PIOCTX _ioCtx, DWORD _byteTrans) {
+		auto* transport = _ioCtx->ownerTransport;
+
+		if (_byteTrans == 0) [[unlikely]] {
+			OnDisconnected(transport);
+
+			return {
+				RETOBJ_STATE_NONE,
+				RETOBJ_WHERE_IOCP_WORKER_RECV };
+		}
+
+		transport->CommitRecvBufferWrite(_byteTrans);
+
+		const auto received = transport->AcquireRead();
+
+		std::cout << received.first
+			<< received.second
+			<< '\n';
+
+		transport->CommitRecvBufferRead(received.Size());
+
+		const DWORD error = transport->StartRecv();
+
+		if (error != ERROR_SUCCESS) [[unlikely]] {
+			WSASetLastError(error);
+
+			LTReturnObject result{
+				RETOBJ_STATE_UNAVAILABLE,
+				RETOBJ_WHERE_IOCP_WORKER_RECV,
+				RETOBJ_RSN_RECV,
+				RETOBJ_ERR_TYPE_OS };
+
+			OnDisconnected(transport);
+			return result;
+		}
+
+		return {
+			RETOBJ_STATE_NONE,
+			RETOBJ_WHERE_IOCP_WORKER_RECV };
 	}
-	LTReturnObject IOCompletionPort::OnSendCompleted(PIOCTX ioCtx, DWORD byteTrans)
-	{
-		return LTReturnObject();
+	LTReturnObject IOCompletionPort::OnSendCompleted(PIOCTX _ioCtx, DWORD _byteTrans) {
+		auto* transport = _ioCtx->ownerTransport;
+
+		if (_byteTrans == 0) [[unlikely]] {
+			OnDisconnected(transport);
+
+			return {
+				RETOBJ_STATE_UNAVAILABLE,
+				RETOBJ_WHERE_IOCP_WORKER_SEND,
+				RETOBJ_RSN_SEND,
+				RETOBJ_ERR_TYPE_LT,
+				"Zero-byte send completion" };
+		}
+
+		transport->CommitSendBufferWrite(_byteTrans);
+
+		const DWORD error = transport->StartSend();
+
+		if (error != ERROR_SUCCESS) [[unlikely]] {
+			WSASetLastError(error);
+
+			LTReturnObject result{
+				RETOBJ_STATE_UNAVAILABLE,
+				RETOBJ_WHERE_IOCP_WORKER_SEND,
+				RETOBJ_RSN_SEND,
+				RETOBJ_ERR_TYPE_OS };
+
+			OnDisconnected(transport);
+			return result;
+		}
+
+		return {
+			RETOBJ_STATE_NONE,
+			RETOBJ_WHERE_IOCP_WORKER_SEND };
 	}
-	void IOCompletionPort::OnIOFailed(PIOCTX context, LONG status)
-	{}
-	void IOCompletionPort::OnDisconnected(ITransport* transport)
-	{}
+	void IOCompletionPort::OnIOFailed(PIOCTX _context, LONG _status) {
+
+	}
+	void IOCompletionPort::OnDisconnected(ITransport* _transport) {
+
+	}
 	LTReturnObject IOCompletionPort::OnAcceptCompleted(PACPTREQ _acptReq) {
 		auto conn = m_connectionManager.NewConnection<ProtocolType::TCP>();
 		auto transport = dynamic_cast<Transport<ProtocolType::TCP>*>(conn->GetTransport());

@@ -30,9 +30,12 @@ namespace LT
 		char* RecvPtr() {return nullptr;}
 		char* SendPtr() {return nullptr;}
 
-		//Send Recv구분 필요
-		void CommitRecv(DWORD bytes) { m_recvBuffer.CommitWrite(bytes); }
-		void CommitRead(size_t _size) { m_recvBuffer.CommitRead(_size); }
+		void CommitRecvBufferWrite(DWORD _bytes)	{ m_recvBuffer.CommitWrite(_bytes); }
+		void CommitRecvBufferRead(size_t _size)		{ m_recvBuffer.CommitWrite(_size); }
+
+		void CommitSendBufferWrite(DWORD _bytes)	{ m_sendBuffer.CommitWrite(_bytes); }
+		void CommitSendBufferRead(size_t _size)		{ m_sendBuffer.CommitWrite(_size); }
+
 		ZeroCopyReadView AcquireRead() {
 			const auto region = m_recvBuffer.AcquireReadRegion();
 			ZeroCopyReadView view{};

@@ -22,12 +22,12 @@ namespace LT
 		IOCompletionPort();
 		LTReturnObject Startup() override;
 	private:
-		void DispatchCompletion(const OVERLAPPED_ENTRY& entry);
-		LTReturnObject OnAcceptCompleted(PACPTREQ _acptReq);
-		LTReturnObject OnRecvCompleted(PIOCTX ioCtx, DWORD byteTrans);
-		LTReturnObject OnSendCompleted(PIOCTX ioCtx, DWORD byteTrans);
-		void OnIOFailed(PIOCTX context, LONG status);
-		void OnDisconnected(ITransport* transport);
+		void DispatchCompletion(const OVERLAPPED_ENTRY&);
+		LTReturnObject OnAcceptCompleted(PACPTREQ);
+		LTReturnObject OnRecvCompleted(PIOCTX, DWORD);
+		LTReturnObject OnSendCompleted(PIOCTX, DWORD);
+		void OnIOFailed(PIOCTX, LONG);
+		void OnDisconnected(ITransport*);
 		
 		static unsigned WINAPI ThreadEntry(void* _this)
 		{ return static_cast<IOCompletionPort*>(_this)->Worker(); }

@@ -3,9 +3,8 @@ namespace LT {
     LockFreePool<SPSC, T, Size>::LockFreePool()
         : m_nodes(std::make_unique<Slot[]>(Size)) {
         this->m_capacity.store(Size, std::memory_order_relaxed);
-        for (size_t index = 1; index < Size; ++index) {
+        for (size_t index = 1; index < Size; ++index)
             m_nodes[index - 1].next.store(static_cast<std::uint32_t>(index), std::memory_order_relaxed);
-        }
     }
 
     template<typename T, size_t Size>
@@ -36,11 +35,9 @@ namespace LT {
         const std::less<T*> less;
         while (first < last) {
             const size_t middle = first + (last - first) / 2;
-            if (less(std::addressof(m_nodes[middle].object), _object)) {
+            if (less(std::addressof(m_nodes[middle].object), _object))
                 first = middle + 1;
-            } else {
-                last = middle;
-            }
+            else last = middle;
         }
 
         if (first == Size || std::addressof(m_nodes[first].object) != _object) return;
@@ -112,9 +109,8 @@ namespace LT {
 
     template<typename T>
     LockFreePool<SPSC, T, 0>::LockFreePool(size_t _size) {
-        if (_size == 0 || _size > UINT32_MAX) {
+        if (_size == 0 || _size > UINT32_MAX)
             throw std::invalid_argument("LockFreePool size must be in [1, UINT32_MAX]");
-        }
 
         for (size_t index = 0; index < _size; ++index) {
             PoolNode* node = AddNode();
@@ -145,9 +141,9 @@ namespace LT {
         }
 
         PoolNode* node = m_available;
-        if (node) {
+        if (node)
             m_available = node->next;
-        } else {
+        else {
             try {
                 node = AddNode();
             } catch (...) {
@@ -183,12 +179,10 @@ namespace LT {
         if (!_object) return;
 
         PoolNode* node = m_buckets[BucketIndex(_object)].load(std::memory_order_acquire);
-        while (node && std::addressof(node->object) != _object) {
+        while (node && std::addressof(node->object) != _object)
             node = node->bucketNext;
-        }
-        if (node) {
+        if (node)
             ReleaseNode(node, node->generation.load(std::memory_order_relaxed));
-        }
     }
 
     template<typename T>
