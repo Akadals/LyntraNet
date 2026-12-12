@@ -12,7 +12,7 @@
 
 #pragma comment(lib, "ws2_32.lib")
 
-constexpr const char* SERVER_IP = "192.168.201.213";
+constexpr const char* SERVER_IP = "172.30.1.60";
 constexpr unsigned short SERVER_PORT = 8000;
 constexpr int BUFFER_SIZE = 8192;
 

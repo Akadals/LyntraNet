@@ -10,9 +10,12 @@ namespace LT
 	private:
 		U_PTR<ITransport> m_transport;
 	public:
-		explicit LTConnection(U_PTR<ITransport> transport)
-			: m_transport(std::move(transport)) {}
+		explicit LTConnection() {}
 
+		template <ProtocolType TProtocol>
+		void NewTransport() {
+			m_transport = std::make_unique<Transport<TProtocol>>();
+		}
 		ITransport* GetTransport() { return m_transport.get(); }
 		LTSOCKET GetSock() { return m_transport->Get(); }
 

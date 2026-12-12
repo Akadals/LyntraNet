@@ -35,13 +35,13 @@ namespace LT
 
 	class IListener {
 	protected:
-		LTSOCKET						m_listenSock;
-		IPEndPoint						m_localEndpoint;
-		ProtocolType					m_protocol;
+		LTSOCKET		m_listenSock;
+		IPEndPoint		m_localEndpoint;
+		ProtocolType	m_protocol;
 
-		IBackend*						m_backend;
+		IBackend*		m_backend;
 
-		LSTNRSTATE						m_state;
+		LSTNRSTATE		m_state;
 	public:
 		IListener(
 			_In_		ProtocolType		_protocol,
@@ -79,17 +79,17 @@ namespace LT
 	template<>
 	class Listener<ProtocolType::TCP> : public IListener {
 	private:
-		static constexpr int ACPT_CTX_SIZE = 50;
+		static constexpr int ACPT_CTX_SIZE = 500;
 	private:
-		LPFN_ACCEPTEX								m_lpAcceptEx;
-		LPFN_GETACCEPTEXSOCKADDRS					m_lpGetAcceptExSockaddrs;
-		UINT										m_backlog;
+		LPFN_ACCEPTEX										m_lpAcceptEx;
+		LPFN_GETACCEPTEXSOCKADDRS							m_lpGetAcceptExSockaddrs;
+		UINT												m_backlog;
 
-		UINT										m_acceptContextSize;
-		LockFreePool<SPSC, ACPTCTX, ACPT_CTX_SIZE>	m_acceptContextPool;
-		VEC<U_PTR<ACPTCTX>>							m_pendingAcceptContexts;
+		UINT												m_acceptContextSize;
+		LockFreePool<SPSC, ACPTREQ, ACPT_CTX_SIZE>			m_acceptContextPool;
+		VEC<PACPTREQ>										m_pendingAcceptContexts;
 
-		BOOL										m_isUseTLS;
+		BOOL												m_isUseTLS;
 	public:
 		explicit Listener<ProtocolType::TCP>(
 			_In_		const IPEndPoint&	_endpoint,
@@ -107,9 +107,12 @@ namespace LT
 		LTReturnObject Listen()	override;
 		LTReturnObject Close()	override;
 
-		LTReturnValue<BOOL>		PostAccept(ITransport* _transport);
-		LTReturnValue<BOOL>		ReserveAccept(ITransport* _transport);
+		LTReturnValue<BOOL>		PostAccept();
+		LTReturnValue<BOOL>		ReserveAccept();
 		LTReturnValue<LTSOCKET> Accept();
+
+		void ReleaseAcceptRequest(PACPTREQ _acptReq) 
+		{ m_acceptContextPool.Release(_acptReq); }
 
 		LTReturnObject GetAcceptExSockAddrs(
 			_In_  char*			_addrBuffer,

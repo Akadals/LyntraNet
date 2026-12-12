@@ -12,7 +12,8 @@ namespace LT
 	class IOCompletionPort : public IBackend
 	{
 	private:
-		static const int THREAD_PER_PROCESSOR = 4;
+		static constexpr DWORD THREAD_PER_PROCESSOR = 4;
+		static constexpr ULONG MAX_COMPLETION_BATCH = 32;
 	private:
 		WSADATA m_wsaData;
 		SYSTEM_INFO m_sysInfo;
@@ -21,7 +22,12 @@ namespace LT
 		IOCompletionPort();
 		LTReturnObject Startup() override;
 	private:
-		LTReturnObject OnAcceptCompleted(PACPTCTX _acptCtx);
+		void DispatchCompletion(const OVERLAPPED_ENTRY& entry);
+		LTReturnObject OnAcceptCompleted(PACPTREQ _acptReq);
+		LTReturnObject OnRecvCompleted(PIOCTX ioCtx, DWORD byteTrans);
+		LTReturnObject OnSendCompleted(PIOCTX ioCtx, DWORD byteTrans);
+		void OnIOFailed(PIOCTX context, LONG status);
+		void OnDisconnected(ITransport* transport);
 		
 		static unsigned WINAPI ThreadEntry(void* _this)
 		{ return static_cast<IOCompletionPort*>(_this)->Worker(); }

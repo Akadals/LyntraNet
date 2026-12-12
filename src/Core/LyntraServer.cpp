@@ -36,7 +36,7 @@ namespace LT {
 				tcpListner->SetBackend(m_backend.get());
 				if (!tcpListner->Bind().IsSuccess()) break;
 				if (!tcpListner->Listen().IsSuccess()) break;
-				if (!tcpListner->ReserveAccept(&transport).IsSuccess()) break;
+				if (!tcpListner->ReserveAccept().IsSuccess()) break;
 				break;
 			}
 			case ProtocolType::UDP: {

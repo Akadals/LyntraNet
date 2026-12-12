@@ -7,18 +7,18 @@ namespace LT {
         }
 
         auto& ctx = m_ioCtx;
-        ctx.m_overlapped = {};
-        ctx.m_ownerTransport = this;
-        ctx.m_ioType = IOTYPE::READING;
+        ctx.overlapped = {};
+        ctx.ownerTransport = this;
+        ctx.operation = IOOperation::RECV;
 
-        ctx.m_wsaBuf[0] = WSABUF{
+        ctx.wsaBuf[0] = WSABUF{
             static_cast<ULONG>(region.firstSize),
             reinterpret_cast<char*>(region.firstPtr)
         };
 
         DWORD bufferCount = 1;
         if (region.secondSize != 0) {
-            ctx.m_wsaBuf[1] = WSABUF{
+            ctx.wsaBuf[1] = WSABUF{
                 static_cast<ULONG>(region.secondSize),
                 reinterpret_cast<char*>(region.secondPtr)
             };
@@ -28,11 +28,11 @@ namespace LT {
         DWORD flags = 0;
         const int result = WSARecv(
             m_ownerSock.m_sock,
-            ctx.m_wsaBuf,
+            ctx.wsaBuf,
             bufferCount,
             nullptr,
             &flags,
-            &ctx.m_overlapped,
+            &ctx.overlapped,
             nullptr);
 
         if (result == 0) {

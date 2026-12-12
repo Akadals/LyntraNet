@@ -132,7 +132,7 @@ namespace LT {
         m_state = LSTNR_CLOSING;
 
         for (auto& ctx : m_pendingAcceptContexts)
-            CancelIoEx(SocketHandle(), &ctx->m_overlapped);
+            CancelIoEx(SocketHandle(), &ctx->overlapped);
 
         if (closesocket(m_listenSock.m_sock) == SOCKET_ERROR)
             return {
@@ -149,7 +149,7 @@ namespace LT {
             RETOBJ_WHERE_CLOSE };
     }
 
-    inline LTReturnValue<BOOL> Listener<ProtocolType::TCP>::PostAccept(ITransport* _transport) {
+    inline LTReturnValue<BOOL> Listener<ProtocolType::TCP>::PostAccept() {
         if (m_state != LSTNR_LISTENING)
             return {
                 RETOBJ_STATE_CONFLICT,
@@ -159,21 +159,21 @@ namespace LT {
                 "This Listner Is Not Listening | Handle: N/A",
                 FALSE };
 
-        auto remoteCtx = new ACPTCTX(); //m_acceptContextPool.Acquire();
-        remoteCtx->m_contextState.store(CONTEXT_AVAILABLE);
+        auto request = m_acceptContextPool.Acquire();
+        request->operation = IOOperation::ACCEPT_EX;
 
-        if ((remoteCtx->m_acceptSock.m_sock = WSASocket(
+        if ((request->acceptSock.m_sock = WSASocket(
             m_localEndpoint.Family(),
             SOCK_STREAM,
             IPPROTO_TCP,
             NULL,
             SG_UNCONSTRAINED_GROUP,
             WSA_FLAG_OVERLAPPED)) == INVALID_SOCKET) {
-            if (remoteCtx->m_acceptSock.m_sock != INVALID_SOCKET)
-                closesocket(remoteCtx->m_acceptSock.m_sock);
+            if (request->acceptSock.m_sock != INVALID_SOCKET)
+                closesocket(request->acceptSock.m_sock);
 
-            m_acceptContextPool.Release(std::move(remoteCtx));
-            remoteCtx = nullptr;
+            m_acceptContextPool.Release(std::move(request));
+            request = nullptr;
 
             return {
                 RETOBJ_STATE_UNAVAILABLE,
@@ -188,21 +188,21 @@ namespace LT {
 
         if (!m_lpAcceptEx(
             m_listenSock.m_sock,
-            remoteCtx->m_acceptSock.m_sock,
-            remoteCtx->m_acceptBuffer,
+            request->acceptSock.m_sock,
+            request->buffer,
             0,
             dwLen,
             dwLen,
             &bytes,
-            &remoteCtx->m_overlapped)) {
+            &request->overlapped)) {
             const DWORD error = WSAGetLastError();
 
             if (error != WSA_IO_PENDING) {
-                if (remoteCtx->m_acceptSock.m_sock != INVALID_SOCKET)
-                    closesocket(remoteCtx->m_acceptSock.m_sock);
+                if (request->acceptSock.m_sock != INVALID_SOCKET)
+                    closesocket(request->acceptSock.m_sock);
 
-                m_acceptContextPool.Release(std::move(remoteCtx));
-                remoteCtx = nullptr;
+                m_acceptContextPool.Release(std::move(request));
+                request = nullptr;
 
                 return {
                     RETOBJ_STATE_UNAVAILABLE,
@@ -212,22 +212,20 @@ namespace LT {
                     "", FALSE };
             }
         }
-        remoteCtx->m_acceptMode = ACCEPT_EX;
-        remoteCtx->m_contextState.store(CONTEXT_PENDING);
-        remoteCtx->m_ownerListener = this;
+        request->ownerListener = this;
 
-        m_pendingAcceptContexts.emplace_back(std::move(remoteCtx));
-        remoteCtx = nullptr;
+        m_pendingAcceptContexts.emplace_back(request);
+        request = nullptr;
         return {
             RETOBJ_STATE_PENDING,
             RETOBJ_WHERE_POSTACCEPT,
             0, 0, "", TRUE };
     }
 
-    inline LTReturnValue<BOOL> Listener<ProtocolType::TCP>::ReserveAccept(ITransport* _transport) {
+    inline LTReturnValue<BOOL> Listener<ProtocolType::TCP>::ReserveAccept() {
         int falseCount = 0;
         for (int i = 0; i < m_acceptContextSize; i++) {
-            if (PostAccept(_transport).Value() == FALSE)
+            if (PostAccept().Value() == FALSE)
                 falseCount++;
         }
         if (falseCount == m_acceptContextSize)
@@ -253,19 +251,18 @@ namespace LT {
                 "This Listner Is Not Listening | Handle: N/A",
                 FALSE };
 
-        auto remoteCtx = new ACPTCTX(); //m_acceptContextPool.Acquire();
-        remoteCtx->m_contextState.store(CONTEXT_AVAILABLE);
+        auto request = m_acceptContextPool.Acquire();
+        request->operation = IOOperation::WSA_ACCEPT;
+        int addrLength = sizeof(SOCKADDR_STORAGE);
 
-        remoteCtx->m_localAddress.Set(m_localEndpoint);
-
-        if ((remoteCtx->m_acceptSock.m_sock = WSAAccept(
+        if ((request->acceptSock.m_sock = WSAAccept(
             m_listenSock.m_sock,
-            remoteCtx->m_remoteAddress.Data(),
-            remoteCtx->m_remoteAddress.Length(),
+            reinterpret_cast<sockaddr*>(request->buffer),
+            &addrLength,
             NULL,
             NULL)) == INVALID_SOCKET) {
-            m_acceptContextPool.Release(std::move(remoteCtx));
-            remoteCtx = nullptr;
+            m_acceptContextPool.Release(std::move(request));
+            request = nullptr;
 
             return {
             RETOBJ_STATE_UNAVAILABLE,
@@ -276,12 +273,12 @@ namespace LT {
         }
 
         if (CICP(
-            (HANDLE)remoteCtx->m_acceptSock.m_sock,
+            (HANDLE)request->acceptSock.m_sock,
             m_backend->Handle(),
-            (ULONG_PTR)remoteCtx,
-            0) == INVALID_HANDLE_VALUE) {
-            m_acceptContextPool.Release(std::move(remoteCtx));
-            remoteCtx = nullptr;
+            (ULONG_PTR)request,
+            0) == NULL) {
+            m_acceptContextPool.Release(std::move(request));
+            request = nullptr;
 
             return {
                 RETOBJ_STATE_UNAVAILABLE,
@@ -291,18 +288,15 @@ namespace LT {
                 "", LTSOCKET::INVALID() };
         }
 
-
-        remoteCtx->m_acceptMode = WSA_ACCEPT;
-        remoteCtx->m_contextState.store(CONTEXT_PENDING);
-        remoteCtx->m_ownerListener = this;
-        m_pendingAcceptContexts.emplace_back(std::move(remoteCtx));
-        remoteCtx = nullptr;
+        request->ownerListener = this;
+        m_pendingAcceptContexts.emplace_back(request);
+        request = nullptr;
 
         return {
             RETOBJ_STATE_NONE,
             RETOBJ_WHERE_ACCEPT,
             0, 0, "",
-            remoteCtx->m_acceptSock };
+            request->acceptSock };
     }
 
     inline LTReturnObject Listener<ProtocolType::TCP>::GetAcceptExSockAddrs(

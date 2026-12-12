@@ -69,7 +69,7 @@ namespace LT
 			m_ioCtx{},
 			m_localAddress{},
 			m_remoteAddress{} {
-			m_ioCtx.m_ownerTransport = this;
+			m_ioCtx.ownerTransport = this;
 		}
 
 		IPEndPoint GetLocalAddress() const { return m_localAddress; }

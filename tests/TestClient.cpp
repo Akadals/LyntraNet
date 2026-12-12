@@ -48,12 +48,12 @@ namespace
 
     int RunChat(SOCKET sock)
     {
-        constexpr char ServerAddress[] = "fe80::d73c:edb7:43a:8400";
+        constexpr char ServerAddress[] = "fe80::96bd:7933:f54a:60f3";
 
         sockaddr_in6 server{};
         server.sin6_family = AF_INET6;
         server.sin6_port = htons(ServerPort);
-        server.sin6_scope_id = 28;
+        server.sin6_scope_id = 10;
 
         if (InetPtonA(AF_INET6, ServerAddress, &server.sin6_addr) != 1)
         {

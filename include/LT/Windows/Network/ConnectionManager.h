@@ -3,6 +3,7 @@
 
 #include <LT/windows/DefineType.h>
 #include <LT/Windows/Network/LTConnection.h>
+#include <LT/Common/Utility/Concurrency/ConcurrentLockFreePool.h>
 
 
 namespace LT
@@ -13,18 +14,15 @@ namespace LT
 	class ConnectionManager
 	{
 	private:
-		//LockFreePool<U_PTR<LTConnection>> m_connectionPool;
-		VEC<U_PTR<LTConnection>> m_connections;
+		LockFreePool<SPSC, LTConnection> m_connectionPool;
+		VEC<LTConnection*> m_connections;
 	public:
-		ConnectionManager() = default;
+		ConnectionManager() : m_connectionPool(50) {}
 		template <ProtocolType TProtocol>
-		LTConnection* NewConnection()
-		{
-			auto connection = std::make_unique<LTConnection>(
-				std::make_unique<Transport<TProtocol>>());
-
-			auto* result = connection.get();
-			m_connections.emplace_back(std::move(connection));
+		LTConnection* NewConnection() {
+			auto* result = m_connectionPool.Acquire();
+			result->NewTransport<TProtocol>();
+			m_connections.emplace_back(result);
 			return result;
 		}
 
@@ -32,8 +30,8 @@ namespace LT
 		{
 			for (auto& key : m_connections)
 			{
-				if (key.get()->GetSock() == _socket)
-					return key.get();
+				if (key->GetSock() == _socket)
+					return key;
 			}
 			return nullptr;
 		}
@@ -41,8 +39,8 @@ namespace LT
 		{
 			for (auto& key : m_connections)
 			{
-				if (key.get()->GetSock().m_sock == _socket)
-					return m_connections[_socket].get();
+				if (key->GetSock().m_sock == _socket)
+					return m_connections[_socket];
 			}
 			return nullptr;
 		}

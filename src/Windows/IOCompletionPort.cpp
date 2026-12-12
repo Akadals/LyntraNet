@@ -33,8 +33,60 @@ namespace LT {
 			RETOBJ_STATE_NONE,
 			RETOBJ_WHERE_STARTUP };
 	}
+	void IOCompletionPort::DispatchCompletion(const OVERLAPPED_ENTRY& entry) {
+		if (!entry.lpOverlapped)
+			return;
 
-	LTReturnObject IOCompletionPort::OnAcceptCompleted(PACPTCTX _acptCtx) {
+		auto* ctx = CONTAINING_RECORD(
+			entry.lpOverlapped,
+			IOContext,
+			overlapped);
+
+		const DWORD bytes =
+			entry.dwNumberOfBytesTransferred;
+
+		const LONG status =
+			static_cast<LONG>(entry.lpOverlapped->Internal);
+
+		if (status < 0) [[unlikely]]
+		{
+			OnIOFailed(ctx, status);
+			return;
+		}
+
+		switch (ctx->operation)
+		{
+		case IOOperation::ACCEPT_EX:
+		case IOOperation::WSA_ACCEPT:
+			OnAcceptCompleted(static_cast<PACPTREQ>(ctx));
+			break;
+		case IOOperation::RECV:
+			OnRecvCompleted(
+				static_cast<PIOCTX>(ctx), bytes);
+			break;
+
+		case IOOperation::SEND:
+			OnSendCompleted(
+				static_cast<PIOCTX>(ctx), bytes);
+			break;
+
+		default:
+			break;
+		}
+	}
+	LTReturnObject IOCompletionPort::OnRecvCompleted(PIOCTX ioCtx, DWORD byteTrans)
+	{
+		return LTReturnObject();
+	}
+	LTReturnObject IOCompletionPort::OnSendCompleted(PIOCTX ioCtx, DWORD byteTrans)
+	{
+		return LTReturnObject();
+	}
+	void IOCompletionPort::OnIOFailed(PIOCTX context, LONG status)
+	{}
+	void IOCompletionPort::OnDisconnected(ITransport* transport)
+	{}
+	LTReturnObject IOCompletionPort::OnAcceptCompleted(PACPTREQ _acptReq) {
 		auto conn = m_connectionManager.NewConnection<ProtocolType::TCP>();
 		auto transport = dynamic_cast<Transport<ProtocolType::TCP>*>(conn->GetTransport());
 		if (!transport)
@@ -45,9 +97,9 @@ namespace LT {
 				RETOBJ_ERR_TYPE_LT,
 				"Transport Not Found" };
 
-		transport->Set(_acptCtx->m_acceptSock);
+		transport->Set(_acptReq->acceptSock);
 
-		auto listener = dynamic_cast<Listener<ProtocolType::TCP>*>(_acptCtx->m_ownerListener);
+		auto listener = dynamic_cast<Listener<ProtocolType::TCP>*>(_acptReq->ownerListener);
 		if (!listener)
 			return {
 				RETOBJ_STATE_NOT_FOUND,
@@ -56,14 +108,14 @@ namespace LT {
 				RETOBJ_ERR_TYPE_LT,
 				"Listener Not Found" };
 
-		switch (_acptCtx->m_acceptMode) {
-		case ACCEPT_EX: {
+		switch (_acptReq->operation) {
+		case IOOperation::ACCEPT_EX: {
 			const HANDLE port = CreateIoCompletionPort(
-				reinterpret_cast<HANDLE>(_acptCtx->m_acceptSock.m_sock),
+				reinterpret_cast<HANDLE>(_acptReq->acceptSock.m_sock),
 				m_backendHandle, 0, 0);
 
 			if (port == nullptr) {
-				closesocket(_acptCtx->m_acceptSock.m_sock);
+				closesocket(_acptReq->acceptSock.m_sock);
 				return {
 					RETOBJ_STATE_UNAVAILABLE,
 					RETOBJ_WHERE_ON_ACCEPT_COMPLETED,
@@ -72,17 +124,17 @@ namespace LT {
 			}
 
 			listener->GetAcceptExSockAddrs(
-				_acptCtx->m_acceptBuffer,
+				_acptReq->buffer,
 				transport->GetLocalAddress(),
 				transport->GetRemoteAddress());
-			listener->PostAccept(transport);
+			listener->ReleaseAcceptRequest(_acptReq);
+			listener->PostAccept();
 			break;
 		}
-		case WSA_ACCEPT:
-			transport->GetLocalAddress()->Set(
-				_acptCtx->m_localAddress);
+		case IOOperation::WSA_ACCEPT:
 			transport->GetRemoteAddress()->Set(
-				_acptCtx->m_remoteAddress);
+				reinterpret_cast<sockaddr*>(_acptReq->buffer),
+				sizeof(SOCKADDR_STORAGE));
 			break;
 		}
 
@@ -93,8 +145,6 @@ namespace LT {
 				RETOBJ_RSN_RECV,
 				RETOBJ_ERR_TYPE_OS };
 
-		_acptCtx->m_contextState.store(CONTEXT_COMPLETED);
-
 		const std::string address =
 			"Connected From: " + transport->GetRemoteAddress()->GetIPAddress().ToString() +
 			": " + std::to_string(transport->GetRemoteAddress()->Port());
@@ -104,53 +154,29 @@ namespace LT {
 			0,0, address.c_str() };
 	}
 	unsigned WINAPI IOCompletionPort::Worker() { //임시 스레드
-		DWORD byteTrans = 0;
-		ULONG_PTR completionKey = 0;
-		LPOVERLAPPED overlapped = nullptr;
-		DWORD64 sessionID = 0;
-		BOOL res = FALSE;
+		OVERLAPPED_ENTRY entries[MAX_COMPLETION_BATCH];
 
-		while (true)
-		{
-			byteTrans = 0;
-			completionKey = 0;
-			overlapped = nullptr;
+		while (true) {
+			ULONG removed = 0;
+			const BOOL res = GQCSEx(
+				m_backendHandle,
+				entries,
+				MAX_COMPLETION_BATCH,
+				&removed,
+				INFINITE,
+				FALSE);
 
-			res = GQCS(m_backendHandle, &byteTrans, &completionKey, &overlapped, INFINITE);
-			DWORD error = res ? ERROR_SUCCESS : GetLastError();
-
-			if (res)
-			{
-				IContext* context = CONTAINING_RECORD(overlapped, IContext, m_overlapped);
-				if (auto* accept = dynamic_cast<ACPTCTX*>(context)) [[unlikely]]
-					OnAcceptCompleted(accept);
-				else if (auto* io = dynamic_cast<IOCTX*>(context))
-				{
-					if (res && io->m_ioType == IOTYPE::READING && byteTrans > 0) {
-						auto* transport = io->m_ownerTransport;
-
-						transport->CommitRecv(byteTrans);
-						auto received = transport->AcquireRead();
-						LTReturnObject{
-							RETOBJ_STATE_NONE,
-							RETOBJ_WHERE_IOCP_WORKER_RECV };
-						//Test
-						if (auto* tcp = dynamic_cast<Transport<ProtocolType::TCP>*>(transport)) {
-							const auto* remote = tcp->GetRemoteAddress();
-
-							std::cout << "[Message] \tFrom " << remote->GetIPAddress().ToString()
-								<< ':' << remote->Port() << " > "
-								<< received.first << received.second << "\n";
-							transport->CommitRead(received.Size());
-						}
-						transport->StartRecv();
-						//Test
-					}
-
-				}
+			if (!res) {
+				const DWORD error = GetLastError();
+				if (error == ERROR_ABANDONED_WAIT_0)
+					break;
+				//예외처리
+				break;
 			}
-
+			for (ULONG i = 0; i < removed; i++) {
+				DispatchCompletion(entries[i]);
+			}
 		}
-		return 0;
+		return NULL;
 	}
 }
