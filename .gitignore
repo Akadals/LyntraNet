@@ -21,3 +21,6 @@ CMakeUserPresets.json
 
 # Windows
 Thumbs.db
+
+# Local mirror checkout
+/template/
