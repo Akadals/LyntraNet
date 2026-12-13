@@ -131,8 +131,7 @@ namespace LT {
 
         m_state = LSTNR_CLOSING;
 
-        for (auto& ctx : m_pendingAcceptContexts)
-            CancelIoEx(SocketHandle(), &ctx->overlapped);
+        CancelIoEx(SocketHandle(), nullptr);
 
         if (closesocket(m_listenSock.m_sock) == SOCKET_ERROR)
             return {
@@ -160,6 +159,11 @@ namespace LT {
                 FALSE };
 
         auto request = m_acceptContextPool.Acquire();
+        if (!request)
+            return { RETOBJ_STATE_UNAVAILABLE, RETOBJ_WHERE_POSTACCEPT,
+                RETOBJ_RSN_ACPTEX, RETOBJ_ERR_TYPE_LT, "Accept pool exhausted", FALSE };
+        request->overlapped = {};
+        request->ownerListener = this;
         request->operation = IOOperation::ACCEPT_EX;
 
         if ((request->acceptSock.m_sock = WSASocket(
@@ -212,10 +216,6 @@ namespace LT {
                     "", FALSE };
             }
         }
-        request->ownerListener = this;
-
-        m_pendingAcceptContexts.emplace_back(request);
-        request = nullptr;
         return {
             RETOBJ_STATE_PENDING,
             RETOBJ_WHERE_POSTACCEPT,
@@ -252,6 +252,9 @@ namespace LT {
                 FALSE };
 
         auto request = m_acceptContextPool.Acquire();
+        if (!request)
+            return { RETOBJ_STATE_UNAVAILABLE, RETOBJ_WHERE_ACCEPT,
+                RETOBJ_RSN_ACPT, RETOBJ_ERR_TYPE_LT, "Accept pool exhausted", LTSOCKET::INVALID() };
         request->operation = IOOperation::WSA_ACCEPT;
         int addrLength = sizeof(SOCKADDR_STORAGE);
 
@@ -275,9 +278,12 @@ namespace LT {
         if (CICP(
             (HANDLE)request->acceptSock.m_sock,
             m_backend->Handle(),
-            (ULONG_PTR)request,
+            0,
             0) == NULL) {
-            m_acceptContextPool.Release(std::move(request));
+            const DWORD error = GetLastError();
+            closesocket(request->acceptSock.m_sock);
+            m_acceptContextPool.Release(request);
+            WSASetLastError(error);
             request = nullptr;
 
             return {
@@ -288,15 +294,14 @@ namespace LT {
                 "", LTSOCKET::INVALID() };
         }
 
-        request->ownerListener = this;
-        m_pendingAcceptContexts.emplace_back(request);
-        request = nullptr;
+        const auto accepted = request->acceptSock;
+        m_acceptContextPool.Release(request);
 
         return {
             RETOBJ_STATE_NONE,
             RETOBJ_WHERE_ACCEPT,
             0, 0, "",
-            request->acceptSock };
+            accepted };
     }
 
     inline LTReturnObject Listener<ProtocolType::TCP>::GetAcceptExSockAddrs(

@@ -1,6 +1,8 @@
 #ifndef __INCL_LYNTRA_CONNECTION_MANAGER_H__
 #define __INCL_LYNTRA_CONNECTION_MANAGER_H__
 
+#include <mutex>
+#include <vector>
 #include <LT/windows/DefineType.h>
 #include <LT/Windows/Network/LTConnection.h>
 #include <LT/Common/Utility/Concurrency/ConcurrentLockFreePool.h>
@@ -14,35 +16,44 @@ namespace LT
 	class ConnectionManager
 	{
 	private:
+		mutable std::mutex m_mutex;
 		LockFreePool<SPSC, LTConnection> m_connectionPool;
 		VEC<LTConnection*> m_connections;
 	public:
 		ConnectionManager() : m_connectionPool(50) {}
-		template <ProtocolType TProtocol>
-		LTConnection* NewConnection() {
-			auto* result = m_connectionPool.Acquire();
-			result->NewTransport<TProtocol>();
-			m_connections.emplace_back(result);
-			return result;
+		bool Register(const std::shared_ptr<ITransport>& transport) {
+			std::lock_guard lock(m_mutex);
+			auto* conn = m_connectionPool.Acquire();
+			if (!conn) return false;
+			conn->SetTransport(transport);
+			m_connections.emplace_back(conn);
+			return true;
 		}
 
-		LTConnection* operator[](LTSOCKET _socket)
-		{
-			for (auto& key : m_connections)
-			{
-				if (key->GetSock() == _socket)
-					return key;
+		void Remove(ITransport* transport) {
+			std::lock_guard lock(m_mutex);
+			for (auto& conn : m_connections) {
+				if (conn->GetTransport() != transport) continue;
+				conn->ShutDown();
+				m_connectionPool.Release(conn);
+				conn = m_connections.back();
+				m_connections.pop_back();
+				return;
 			}
-			return nullptr;
 		}
-		LTConnection* operator[](SOCKET _socket)
-		{
-			for (auto& key : m_connections)
-			{
-				if (key->GetSock().m_sock == _socket)
-					return m_connections[_socket];
-			}
-			return nullptr;
+
+		std::vector<std::shared_ptr<ITransport>> Snapshot() const {
+			std::lock_guard lock(m_mutex);
+			std::vector<std::shared_ptr<ITransport>> targets;
+			targets.reserve(m_connections.size());
+			for (const auto* conn : m_connections)
+				targets.push_back(conn->ShareTransport());
+			return targets;
+		}
+
+		size_t ConnectionCount() const {
+			std::lock_guard lock(m_mutex);
+			return m_connections.size();
 		}
 	};
 }

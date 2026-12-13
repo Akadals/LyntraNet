@@ -42,6 +42,8 @@ namespace LT {
 			IOContext,
 			overlapped);
 
+		auto pendingOwner = std::move(ctx->pendingOwner);
+
 		const DWORD bytes =
 			_entry.dwNumberOfBytesTransferred;
 
@@ -87,8 +89,20 @@ namespace LT {
 		const auto received = transport->AcquireRead();
 
 		std::cout << received.first
-			<< received.second
-			<< '\n';
+			<< received.second;
+
+		std::string echo;
+		echo.reserve(received.Size());
+		echo.append(received.first);
+		echo.append(received.second);
+		for (const auto& target : m_connectionManager.Snapshot()) {
+			const DWORD sendError = target->QueueSend(echo);
+			if (sendError == ERROR_SUCCESS)
+				continue;
+			if (sendError != WSAENOTCONN)
+				std::cerr << "Broadcast send failed: " << sendError << '\n';
+			OnDisconnected(target.get());
+		}
 
 		transport->CommitRecvBufferRead(received.Size());
 
@@ -114,20 +128,7 @@ namespace LT {
 	LTReturnObject IOCompletionPort::OnSendCompleted(PIOCTX _ioCtx, DWORD _byteTrans) {
 		auto* transport = _ioCtx->ownerTransport;
 
-		if (_byteTrans == 0) [[unlikely]] {
-			OnDisconnected(transport);
-
-			return {
-				RETOBJ_STATE_UNAVAILABLE,
-				RETOBJ_WHERE_IOCP_WORKER_SEND,
-				RETOBJ_RSN_SEND,
-				RETOBJ_ERR_TYPE_LT,
-				"Zero-byte send completion" };
-		}
-
-		transport->CommitSendBufferWrite(_byteTrans);
-
-		const DWORD error = transport->StartSend();
+		const DWORD error = transport->CompleteSend(_byteTrans);
 
 		if (error != ERROR_SUCCESS) [[unlikely]] {
 			WSASetLastError(error);
@@ -147,32 +148,36 @@ namespace LT {
 			RETOBJ_WHERE_IOCP_WORKER_SEND };
 	}
 	void IOCompletionPort::OnIOFailed(PIOCTX _context, LONG _status) {
-
+		if (_context->operation == IOOperation::ACCEPT_EX) {
+			auto* request = static_cast<PACPTREQ>(_context);
+			auto* listener = static_cast<Listener<ProtocolType::TCP>*>(request->ownerListener);
+			closesocket(request->acceptSock.m_sock);
+			listener->ReleaseAcceptRequest(request);
+			listener->PostAccept();
+		} else if (_context->operation == IOOperation::SEND || _context->operation == IOOperation::RECV) {
+			OnDisconnected(_context->ownerTransport);
+		}
 	}
 	void IOCompletionPort::OnDisconnected(ITransport* _transport) {
-
+		if (!_transport) return;
+		_transport->Close();
+		m_connectionManager.Remove(_transport);
 	}
 	LTReturnObject IOCompletionPort::OnAcceptCompleted(PACPTREQ _acptReq) {
-		auto conn = m_connectionManager.NewConnection<ProtocolType::TCP>();
-		auto transport = dynamic_cast<Transport<ProtocolType::TCP>*>(conn->GetTransport());
-		if (!transport)
-			return {
-				RETOBJ_STATE_NOT_FOUND,
-				RETOBJ_WHERE_ON_ACCEPT_COMPLETED,
-				RETOBJ_RSN_TRANSPORT,
-				RETOBJ_ERR_TYPE_LT,
-				"Transport Not Found" };
+		auto transport = std::make_shared<Transport<ProtocolType::TCP>>();
 
 		transport->Set(_acptReq->acceptSock);
 
 		auto listener = dynamic_cast<Listener<ProtocolType::TCP>*>(_acptReq->ownerListener);
-		if (!listener)
+		if (!listener) {
+			transport->Close();
 			return {
 				RETOBJ_STATE_NOT_FOUND,
 				RETOBJ_WHERE_ON_ACCEPT_COMPLETED,
 				RETOBJ_RSN_LISTENER,
 				RETOBJ_ERR_TYPE_LT,
 				"Listener Not Found" };
+		}
 
 		switch (_acptReq->operation) {
 		case IOOperation::ACCEPT_EX: {
@@ -181,7 +186,11 @@ namespace LT {
 				m_backendHandle, 0, 0);
 
 			if (port == nullptr) {
-				closesocket(_acptReq->acceptSock.m_sock);
+				const DWORD error = GetLastError();
+				transport->Close();
+				listener->ReleaseAcceptRequest(_acptReq);
+				listener->PostAccept();
+				WSASetLastError(error);
 				return {
 					RETOBJ_STATE_UNAVAILABLE,
 					RETOBJ_WHERE_ON_ACCEPT_COMPLETED,
@@ -204,12 +213,21 @@ namespace LT {
 			break;
 		}
 
-		if (transport->StartRecv() != ERROR_SUCCESS)
+		if (!m_connectionManager.Register(transport)) {
+			transport->Close();
+			return { RETOBJ_STATE_UNAVAILABLE, RETOBJ_WHERE_ON_ACCEPT_COMPLETED,
+				RETOBJ_RSN_TRANSPORT, RETOBJ_ERR_TYPE_LT, "Connection pool exhausted" };
+		}
+		const DWORD error = transport->StartRecv();
+		if (error != ERROR_SUCCESS) {
+			OnDisconnected(transport.get());
+			WSASetLastError(error);
 			return {
 				RETOBJ_STATE_UNAVAILABLE,
 				RETOBJ_WHERE_ON_ACCEPT_COMPLETED,
 				RETOBJ_RSN_RECV,
 				RETOBJ_ERR_TYPE_OS };
+		}
 
 		const std::string address =
 			"Connected From: " + transport->GetRemoteAddress()->GetIPAddress().ToString() +

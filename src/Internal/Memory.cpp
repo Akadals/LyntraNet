@@ -7,9 +7,7 @@ using namespace LT;
 template<size_t Size>
 void Memory::Copy(
     void* _dest,
-    const void* _src
-)
-{
+    const void* _src) {
     static_assert(Size <= 256);
 
     auto* d = static_cast<uint8_t*>(_dest);
@@ -18,8 +16,7 @@ void Memory::Copy(
     auto* d256 = reinterpret_cast<__m256i*>(d);
     auto* s256 = reinterpret_cast<const __m256i*>(s);
 
-    if constexpr (Size & 256)
-    {
+    if constexpr (Size & 256) {
         __m256i v0 = _mm256_loadu_si256(s256);
         __m256i v1 = _mm256_loadu_si256(s256 + 1);
         __m256i v2 = _mm256_loadu_si256(s256 + 2);
@@ -40,10 +37,12 @@ void Memory::Copy(
 
         d += 256;
         s += 256;
+
+        d256 = reinterpret_cast<__m256i*>(d);
+        s256 = reinterpret_cast<const __m256i*>(s);
     }
 
-    if constexpr (Size & 128)
-    {
+    if constexpr (Size & 128) {
         __m256i v0 = _mm256_loadu_si256(s256);
         __m256i v1 = _mm256_loadu_si256(s256 + 1);
         __m256i v2 = _mm256_loadu_si256(s256 + 2);
@@ -56,10 +55,12 @@ void Memory::Copy(
 
         d += 128;
         s += 128;
+
+        d256 = reinterpret_cast<__m256i*>(d);
+        s256 = reinterpret_cast<const __m256i*>(s);
     }
 
-    if constexpr (Size & 64)
-    {
+    if constexpr (Size & 64) {
         __m256i v0 = _mm256_loadu_si256(s256);
         __m256i v1 = _mm256_loadu_si256(s256 + 1);
 
@@ -68,20 +69,24 @@ void Memory::Copy(
 
         d += 64;
         s += 64;
+
+        d256 = reinterpret_cast<__m256i*>(d);
+        s256 = reinterpret_cast<const __m256i*>(s);
     }
 
-    if constexpr (Size & 32)
-    {
+    if constexpr (Size & 32) {
         __m256i v = _mm256_loadu_si256(s256);
 
         _mm256_storeu_si256(d256, v);
 
         d += 32;
         s += 32;
+
+        d256 = reinterpret_cast<__m256i*>(d);
+        s256 = reinterpret_cast<const __m256i*>(s);
     }
 
-    if constexpr (Size & 16)
-    {
+    if constexpr (Size & 16) {
         __m128i v = _mm_loadu_si128(
             reinterpret_cast<const __m128i*>(s));
 
@@ -92,8 +97,7 @@ void Memory::Copy(
         s += 16;
     }
 
-    if constexpr (Size & 8)
-    {
+    if constexpr (Size & 8) {
         *reinterpret_cast<uint64_t*>(d) =
             *reinterpret_cast<const uint64_t*>(s);
 
@@ -101,8 +105,7 @@ void Memory::Copy(
         s += 8;
     }
 
-    if constexpr (Size & 4)
-    {
+    if constexpr (Size & 4) {
         *reinterpret_cast<uint32_t*>(d) =
             *reinterpret_cast<const uint32_t*>(s);
 
@@ -110,8 +113,7 @@ void Memory::Copy(
         s += 4;
     }
 
-    if constexpr (Size & 2)
-    {
+    if constexpr (Size & 2) {
         *reinterpret_cast<uint16_t*>(d) =
             *reinterpret_cast<const uint16_t*>(s);
 
@@ -119,8 +121,7 @@ void Memory::Copy(
         s += 2;
     }
 
-    if constexpr (Size & 1)
-    {
+    if constexpr (Size & 1) {
         *d = *s;
     }
 }

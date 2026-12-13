@@ -28,7 +28,7 @@ namespace LT
 		LTReturnObject OnSendCompleted(PIOCTX, DWORD);
 		void OnIOFailed(PIOCTX, LONG);
 		void OnDisconnected(ITransport*);
-		
+
 		static unsigned WINAPI ThreadEntry(void* _this)
 		{ return static_cast<IOCompletionPort*>(_this)->Worker(); }
 		unsigned WINAPI Worker();

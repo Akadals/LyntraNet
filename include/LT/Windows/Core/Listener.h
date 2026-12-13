@@ -87,7 +87,6 @@ namespace LT
 
 		UINT												m_acceptContextSize;
 		LockFreePool<SPSC, ACPTREQ, ACPT_CTX_SIZE>			m_acceptContextPool;
-		VEC<PACPTREQ>										m_pendingAcceptContexts;
 
 		BOOL												m_isUseTLS;
 	public:
@@ -98,7 +97,6 @@ namespace LT
 			IListener				(ProtocolType::TCP, _endpoint),
 			m_backlog				(_backlog),
 			m_acceptContextSize		(_acceptContextSize),
-			m_pendingAcceptContexts	(_acceptContextSize),
 			m_lpAcceptEx			(nullptr),
 			m_lpGetAcceptExSockaddrs(nullptr),
 			m_isUseTLS(FALSE) {}

@@ -45,15 +45,8 @@ namespace LT {
 		size_t readable = t - h;
 
 		size_t headIdx = h & m_mask;
-		size_t tailIdx = t & m_mask;
-
-		size_t contiguous =
-			(tailIdx >= headIdx)
-			? tailIdx - headIdx
-			: m_capacity - headIdx;
-
-		size_t size =
-			(std::min)(readable, contiguous);
+		// A full ring has equal masked indices, even when headIdx is nonzero.
+		size_t size = (std::min)(readable, m_capacity - headIdx);
 
 		return
 		{

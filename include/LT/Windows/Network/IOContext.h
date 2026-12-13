@@ -3,6 +3,7 @@
 
 #include <winsock2.h>
 #include <atomic>
+#include <memory>
 
 namespace LT
 {
@@ -31,6 +32,8 @@ namespace LT
 		IOOperation					operation{ IOOperation::NONE };
 		WSABUF						wsaBuf[2]{};
 		ITransport*					ownerTransport	{ nullptr };
+		// Transferred to the dispatching worker before this context can be reposted.
+		std::shared_ptr<ITransport> pendingOwner;
 	} IOCTX, *PIOCTX;
 
 	typedef struct alignas(64) AcceptRequest : public IOContext {

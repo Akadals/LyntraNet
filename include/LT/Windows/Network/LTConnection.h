@@ -8,14 +8,14 @@ namespace LT
 {
 	class LTConnection {
 	private:
-		U_PTR<ITransport> m_transport;
+		std::shared_ptr<ITransport> m_transport;
 	public:
 		explicit LTConnection() {}
 
-		template <ProtocolType TProtocol>
-		void NewTransport() {
-			m_transport = std::make_unique<Transport<TProtocol>>();
+		void SetTransport(std::shared_ptr<ITransport> transport) {
+			m_transport = std::move(transport);
 		}
+		std::shared_ptr<ITransport> ShareTransport() const { return m_transport; }
 		ITransport* GetTransport() { return m_transport.get(); }
 		LTSOCKET GetSock() { return m_transport->Get(); }
 
