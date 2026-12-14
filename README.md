@@ -431,33 +431,47 @@ Comparisons with projects such as Photon or ENet should use clearly stated featu
 
 ## Repository layout
 
-The repository is organized around the C++ networking implementation. The source tree is evolving; the outline below highlights observed areas rather than prescribing a fixed final structure.
+Use `#include <LT/LyntraNet.h>` for the server API. Shared headers live under
+`include/LT/<module>`. Platform headers and sources use matching paths under
+`include/LT/Platform/<os>` and `src/Platform/<os>`.
 
-```text
-LyntraNet/
-  include/
-  src/
-  tests/
-```
+| Path relative to `include/LT/` | Contents |
+| --- | --- |
+| `Core/` | Type aliases, compiler annotations and the version template |
+| `Backend/BackendType.h` | The existing `BackendType` and `IOBackendType` enums |
+| `Concurrency/` | Containers, policies and template definitions in `detail/` |
+| `Memory/Memory.h` | Copy declarations. The x86 SIMD implementation lives in `src/Memory/x86/` |
+| `Network/`, `Protocol/`, `Security/` | Listener configuration, protocol and packet types, security declarations |
+| `Platform/Windows/Core/` | Server and native error handling |
+| `Platform/Windows/Backend/` | Handle-based `IBackend` and the `IOCP/` implementation and contexts |
+| `Platform/Windows/Network/` | Winsock addresses, sockets, listeners and connections |
+| `Platform/Windows/Transport/` | Transport types and inline TCP implementation |
+| `Platform/Windows/Protocol/Packet/` | Windows callback bridge |
 
-Notable source areas include common I/O/backend definitions, concurrency utilities, Windows socket and transport code, network connection components, and test/benchmark sources. Directory names and boundaries may change as modules are consolidated.
-
+CMake selects source files explicitly. The current server build uses
+`Platform/Windows/Backend/IOCP/`. The corresponding paths for future backends
+are `Platform/Linux/Backend/Epoll/`, `Platform/Linux/Backend/IoUring/` and
+`Platform/MacOS/Backend/Kqueue/`. These backends have no implementation yet.
 
 ---
 
 ## Build & development
 
-The project targets **C++20** and supports **CMake** and **Docker** as build and deployment options. Build instructions are intentionally not prescribed here yet: the repository's verified build entry point, dependency setup, and platform-specific prerequisites should be documented once the build workflow is confirmed.
+From an x64 Visual Studio developer shell with C++20, CMake and Ninja installed,
+run the following commands in the repository root.
 
-When preparing a local development environment:
+```powershell
+cmake --preset windows-debug
+cmake --build --preset windows-debug
+cmake --preset windows-release
+cmake --build --preset windows-release
+```
 
-1. Clone the repository.
-2. Use a compiler with C++20 support.
-3. Open the project in the currently supported development environment.
-4. Check the repository's build configuration and test sources before selecting build commands.
-
-> **Platform status:** Windows and Linux are supported server platforms. macOS is planned. Android and iOS are supported client platforms for mobile games and are not server-host platforms. Transport support varies by implementation.
-
+The Windows programs in `tests/Windows/` build into `out/build/<preset>/tests/`.
+`CoreTest.exe` listens on TCP port 8000 and runs until stopped. The registered
+CTest entry starts this same server. Use a separate terminal for
+`TestClient.exe --loopback` or `TestClientIPv4.exe --loopback`.
+The standalone ring buffer exercise is in `tests/Benchmark/Concurrency/BenchmarkTest.cpp`.
 
 ---
 
