@@ -1,6 +1,6 @@
-#pragma once
+#ifndef __INCL_LLYNTRA_ANNOTATIONS_H__
+#define __INCL_LLYNTRA_ANNOTATIONS_H__
 
-// Keep SAL metadata on MSVC without requiring its SDK in shared headers.
 #if defined(_MSC_VER)
 #include <sal.h>
 #define LT_IN _In_
@@ -11,3 +11,5 @@
 #define LT_OUT
 #define LT_OUT_WRITES_BYTES_ALL(size)
 #endif
+
+#endif // __INCL_LLYNTRA_ANNOTATIONS_H__
