@@ -89,19 +89,40 @@ namespace LT {
 
 		const auto received = transport->AcquireRead();
 
-		std::cout << received.first
-			<< received.second;
+		auto* tcp = dynamic_cast<Transport<ProtocolType::TCP>*>(transport);
+
+		std::string sender = "Unknown";
+
+		if (tcp) {
+			const auto* remote = tcp->GetRemoteAddress();
+
+			sender = "[" + remote->GetIPAddress().ToString()
+				+ "]:" + std::to_string(remote->Port());
+		}
 
 		std::string echo;
-		echo.reserve(received.Size());
+		echo.reserve(sender.size() + received.Size() + 16);
+
+		echo.append("[From ");
+		echo.append(sender);
+		echo.append("] > ");
 		echo.append(received.first);
 		echo.append(received.second);
+
+		if (echo.back() != '\n')
+			echo.push_back('\n');
+
+		std::cout << echo;
+
 		for (const auto& target : m_connectionManager.Snapshot()) {
 			const DWORD sendError = target->QueueSend(echo);
+
 			if (sendError == ERROR_SUCCESS)
 				continue;
+
 			if (sendError != WSAENOTCONN)
 				std::cerr << "Broadcast send failed: " << sendError << '\n';
+
 			OnDisconnected(target.get());
 		}
 

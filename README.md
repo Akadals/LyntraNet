@@ -469,8 +469,18 @@ cmake --build --preset windows-release
 
 The Windows programs in `tests/Windows/` build into `out/build/<preset>/tests/`.
 `CoreTest.exe` listens on TCP port 8000 and runs until stopped. The registered
-CTest entry starts this same server. Use a separate terminal for
-`TestClient.exe --loopback` or `TestClientIPv4.exe --loopback`.
+CTest entry starts this same server. In a separate terminal, run
+`TestClient.exe --Connect <IP> <port>` from the build's `tests` directory.
+The client selects IPv4 or IPv6 from the address.
+
+```powershell
+.\TestClient.exe --Connect 127.0.0.1 8000
+.\TestClient.exe --Connect ::1 8000
+```
+
+For a link-local IPv6 address, include the interface index, for example
+`fe80::1%10`. Type `/quit` to disconnect.
+
 The standalone ring buffer exercise is in `tests/Benchmark/Concurrency/BenchmarkTest.cpp`.
 
 ---

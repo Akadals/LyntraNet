@@ -3,6 +3,7 @@
 
 #include <cstdint>
 #include <iostream>
+#include <syncstream>
 #include <string>
 #include <optional>
 #include <utility>
@@ -143,29 +144,31 @@ namespace LT {
 		const void Print() const noexcept
 		{
 #ifdef LT_PRINT_RETURN_ALLWAYS
-			std::cerr << "[INFO] \t\tState:\t " << LT_RETURN_FORMAT(m_statusCode) << std::endl
+			std::osyncstream out{ std::cerr };
+			out << "[INFO] \t\tState:\t " << LT_RETURN_FORMAT(m_statusCode) << '\n'
 				<< "[INFO] \t\tWhere:\t " << LT_RETURN_FORMAT(m_where) << std::endl;
 
 			if (m_statusCode != RETOBJ_STATE_NONE &&
 				m_statusCode != RETOBJ_STATE_PENDING) {
-				std::cerr << "[INFO] \t\tReason:\t " << LT_RETURN_FORMAT(m_reason) << std::endl
+				out << "[INFO] \t\tReason:\t " << LT_RETURN_FORMAT(m_reason) << '\n'
 					<< "[Message] \t" << m_message << std::endl;
 			}
 #else
 #ifdef LT_PRINT_RETURN_COMPLETED
 			if (m_statusCode == RETOBJ_STATE_NONE) {
-				std::cerr << "[INFO] \t\tTask Completed | Where: " << LT_RETURN_FORMAT(m_where) << std::endl;
+				std::osyncstream out{ std::cerr };
+				out << "[INFO] \t\tTask Completed | Where: " << LT_RETURN_FORMAT(m_where) << std::endl;
 				if (m_message.size() > 0)
-					std::cerr << "[Message] \t" << m_message << std::endl;
+					out << "[Message] \t" << m_message << std::endl;
 			}
 #endif
 #ifdef LT_PRINT_RETURN_ERROR
 			if (m_statusCode != RETOBJ_STATE_NONE &&
 				m_statusCode != RETOBJ_STATE_PENDING) {
-				std::cerr << "[INFO] \t\tState:\t " << LT_RETURN_FORMAT(m_statusCode) << std::endl
-					<< "[INFO] \t\tWhere:\t " << LT_RETURN_FORMAT(m_where) << std::endl;
-
-				std::cerr << "[INFO] \t\tReason:\t " << LT_RETURN_FORMAT(m_reason) << std::endl
+				std::osyncstream out{ std::cerr };
+				out << "[INFO] \t\tState:\t " << LT_RETURN_FORMAT(m_statusCode) << '\n'
+					<< "[INFO] \t\tWhere:\t " << LT_RETURN_FORMAT(m_where) << '\n'
+					<< "[INFO] \t\tReason:\t " << LT_RETURN_FORMAT(m_reason) << '\n'
 					<< "[Message] \t" << m_message << std::endl;
 			}
 #endif
