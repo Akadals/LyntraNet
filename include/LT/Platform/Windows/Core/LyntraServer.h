@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MPL-2.0
 #ifndef __INCL_LYNTRA_SERVER_H__
 #define __INCL_LYNTRA_SERVER_H__
 

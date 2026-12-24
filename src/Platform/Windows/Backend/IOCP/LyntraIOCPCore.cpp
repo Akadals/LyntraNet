@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MPL-2.0
 //using namespace LT;
 //Core::Core(std::unique_ptr<Listener> _listener)
 //{

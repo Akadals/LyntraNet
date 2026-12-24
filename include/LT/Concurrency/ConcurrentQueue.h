@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MPL-2.0
 #ifndef __INCL_CONCURRENT_QUEUE_H__
 #define __INCL_CONCURRENT_QUEUE_H__
 

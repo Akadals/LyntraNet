@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MPL-2.0
 
 #include <LT/Concurrency/ConcurrentRingBuffer.h>
 

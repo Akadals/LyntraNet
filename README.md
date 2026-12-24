@@ -11,7 +11,7 @@
 [![C++](https://img.shields.io/badge/C%2B%2B-20-00599C?logo=cplusplus&logoColor=white)](https://en.cppreference.com/w/cpp/20)
 [![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20Linux%20%7C%20macOS%20planned-0078D6)](#-platform-strategy)
 [![Build](https://img.shields.io/badge/build-CMake%20%7C%20Docker-064F8C)](#-build--development)
-[![License](https://img.shields.io/badge/license-not%20finalized-lightgrey)](#-licensing)
+[![License](https://img.shields.io/badge/license-MPL--2.0-blue)](#-licensing)
 [![Status](https://img.shields.io/badge/status-early%20development-orange)](#-development-status)
 
 *Build the network. Build the game.*
@@ -487,21 +487,17 @@ The standalone ring buffer exercise is in `tests/Benchmark/Concurrency/Benchmark
 
 ## Licensing
 
-The final license has **not yet been selected**.
+LyntraNet's original source code is licensed under the **Mozilla Public License 2.0 (MPL-2.0)**. Read the full terms in [`LICENSE`](LICENSE).
 
-The current direction is to evaluate an open-source community offering alongside a separate commercial license and optional managed cloud services.
+When a recipient distributes modified MPL-covered source files, those files must remain available under the MPL-2.0. Separate files in a larger work may use other terms, subject to the license.
 
-Candidate models under consideration:
+Protocol Buffers 3.11.0 is bundled under its **BSD 3-Clause** license; see [`ThirdParty/Protobuf/LICENSE`](ThirdParty/Protobuf/LICENSE). The generated packet sources come from [`Proto/Packet.proto`](Proto/Packet.proto) and carry the project license notice. Preserve that notice when regenerating them.
 
-- **AGPLv3 + Commercial License**
-- **LGPLv3 + Commercial License**
-- **MPL 2.0 + Commercial License**
+Earlier releases remain subject to the license that accompanied each release. This MPL-2.0 notice applies to distributions that include this license.
 
-The decision will account for SDK linking models, modification and redistribution obligations, plugin distribution, and the needs of commercial game studios.
+The project may offer separate commercial terms in the future. External contributions are not automatically cleared for a proprietary release; the project must obtain sufficient written rights from each contributor before including their work in one.
 
 A future license service may use signed entitlements, with private signing keys held server-side and public keys distributed for verification. This is a planned operational model, not a current license-enforcement feature.
-
-Until a license is published in the repository, do not assume that the source is available under a particular open-source license or that commercial use is separately authorized.
 
 
 ---
@@ -509,6 +505,7 @@ Until a license is published in the repository, do not assume that the source is
 ## Contributing
 
 LyntraNet is evolving rapidly, and its APIs and internal architecture may change.
+See [CONTRIBUTING.md](CONTRIBUTING.md) for contribution and licensing terms.
 
 Useful contributions include:
 

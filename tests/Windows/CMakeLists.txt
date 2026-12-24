@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MPL-2.0
 add_executable(CoreTest CoreTest.cpp)
 target_compile_definitions(LyntraNet PRIVATE LT_PRINT_RETURN_OBJECT)
 target_compile_definitions(LyntraNet PRIVATE LT_PRINT_RETURN_TO_STRING)

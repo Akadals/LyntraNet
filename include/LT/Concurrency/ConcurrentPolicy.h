@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MPL-2.0
 #ifndef __INCL_LYNTRA_CONCURRENT_POLICY_H__
 #define __INCL_LYNTRA_CONCURRENT_POLICY_H__
 #include <cstddef>

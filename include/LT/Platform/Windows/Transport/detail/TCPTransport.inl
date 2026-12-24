@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MPL-2.0
 namespace LT {
     inline DWORD Transport<ProtocolType::TCP>::StartRecv() {
         std::lock_guard lock(m_ioMutex);

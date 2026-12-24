@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MPL-2.0
 #ifndef __INCL_LYNTRA_RING_BUFFER_H__
 #define __INCL_LYNTRA_RING_BUFFER_H__
 

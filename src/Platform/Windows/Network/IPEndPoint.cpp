@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MPL-2.0
 #include <LT/Platform/Windows/Network/IPEndPoint.h>
 
 namespace LT {

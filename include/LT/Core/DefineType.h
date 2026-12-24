@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MPL-2.0
 #ifndef __INCL_LLYNTRA_DEFINE_TYPE_H__
 #define __INCL_LLYNTRA_DEFINE_TYPE_H__
 

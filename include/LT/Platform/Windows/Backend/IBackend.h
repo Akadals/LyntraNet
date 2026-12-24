@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MPL-2.0
 #ifndef __INCL_LYNTRA_INTERFACE_BACKEND_TYPE_H__
 #define __INCL_LYNTRA_INTERFACE_BACKEND_TYPE_H__
 

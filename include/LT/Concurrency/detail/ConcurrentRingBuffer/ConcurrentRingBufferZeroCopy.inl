@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MPL-2.0
 namespace LT {
 	template<size_t Size>
 	RingBuffer<ZeroCopy, Size>::RingBuffer() {

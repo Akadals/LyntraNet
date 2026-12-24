@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MPL-2.0
 namespace LT {
     template<typename T, size_t Size>
     LockFreePool<SPSC, T, Size>::LockFreePool()

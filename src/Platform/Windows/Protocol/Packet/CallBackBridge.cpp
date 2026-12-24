@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MPL-2.0
 #include <LT/Platform/Windows/Protocol/Packet/CallBackBridge.h>
 //#include "Packet.pb.h"
 int32_t __cdecl SendPacket(

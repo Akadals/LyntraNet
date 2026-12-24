@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MPL-2.0
 namespace LT {
     inline LTReturnObject Listener<ProtocolType::TCP>::Bind() {
         m_state = LSTNR_BINDING;
